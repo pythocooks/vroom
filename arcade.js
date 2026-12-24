@@ -73,12 +73,12 @@ function sound(k,volume,rate=1){
   }
  }
 }
-function engineState(r,gas,braking){
+function engineState(r,braking){
  // One gapless recording runs from idle to redline. Pitch follows wheel
  // speed in the engaged gear. Throttle and acceleration only change load.
  const speed=Math.max(0,r.v)
  const rpm=Math.min(1,speed/speeds[r.car]*5.7/r.gear)
- const underPower=gas&&!braking&&r.t>=0
+ const underPower=!braking&&r.t>=0
  const load=underPower?Math.min(1,r.load||0):0
  return {
   rate:.51+rpm*(1.31+.055*(r.car>>1)),
@@ -92,12 +92,12 @@ function mix(){
  sound('music',localStorage.Music==='off'?0:driving?.2:.14)
  if(!active)sound('blast',0)
  if(active&&!race.wreck){
-  const brake=keys.arrowdown||keys.s||race.t<race.brakeUntil||isSpinning(race,race)
-  const engine=engineState(race,autoGas||keys.arrowup||keys.w,brake)
+  const brake=brakingNow(race)||isSpinning(race,race)
+  const engine=engineState(race,brake)
   sound('motor',engine.volume,engine.rate)
  }else if(state==='finish'&&localStorage.Effects!=='off'){
   const fade=Math.max(0,1-finishShot.t/shotDuration)
-  sound('motor',.03+fade*.08,engineState(race,false,false).rate*(.65+fade*.35))
+  sound('motor',.03+fade*.08,engineState(race,true).rate*(.65+fade*.35))
   sound('impact',0)
  }else{
   sound('motor',0);sound('impact',0)
@@ -229,7 +229,7 @@ function traffic(r,dt){
 // Source parts stay out of the scene, so only the baked mesh is traversed.
 function partsOf(obj){
  if(!obj.parts){
-  obj.parts=obj.children.filter(o=>o!==obj.shadow)
+  obj.parts=obj.children.filter(o=>o!==obj.shadow&&!o.fixture)
   obj.remove(...obj.parts)
  }
  return obj.parts
@@ -238,27 +238,32 @@ function dents(obj,damage){
  if(obj.wear===damage)return
  obj.wear=damage
  if(!obj.batch)bake(obj)
- const geo=obj.batch.geometry,v=geo.attributes.position
- if(!damage&&!obj.shell)return
- // Deform the assembled body in car space so the trim follows the panels.
- obj.shell??=v.array.slice()
+ if(!damage&&!obj.batch.shell)return
+ // Deform the assembled body and markings together in car space.
+ deform(obj.batch,damage)
+ if(obj.decals)deform(obj.decals,damage)
+}
+function deform(mesh,damage){
+ const geo=mesh.geometry,v=geo.attributes.position
+ mesh.shell??=v.array.slice()
  const f=damage/100
  for(let j=0;j<v.count;j++){
-  const x=obj.shell[3*j],y=obj.shell[3*j+1],z=obj.shell[3*j+2]
+  const x=mesh.shell[3*j],y=mesh.shell[3*j+1],z=mesh.shell[3*j+2]
   const crush=Math.min(1,Math.max(0,(Math.abs(z)-1.38)/.79))*f
   v.setXYZ(j,x*(1-crush*.085),y-crush*(.115+.142*x),z*(1-crush*(x>0?.203:.086)))
  }
  v.needsUpdate=true
- geo.computeVertexNormals()
+ if(geo.attributes.normal)geo.computeVertexNormals()
 }
 // Flatten rigid components in local coordinates, rebuilding only on damage.
 const paintMaterial=new T.MeshLambertMaterial({vertexColors:true})
 function bake(obj){
  let positions=[],normals=[],colors=[],indices=[]
- obj.lamps=[];obj.lit=false
+ obj.lamps=[];obj.lit=false;obj.lightRanges=[]
  for(let part of partsOf(obj)){
   part.updateMatrix()
   let geo=part.geometry,base=positions.length/3
+  if(part.beacon)obj.lightRanges.push([base,geo.attributes.position.count,part.beacon])
   if(part.tail)obj.lamps.push([base,geo.attributes.position.count,part.material.color])
   let m=new T.Matrix3().getNormalMatrix(part.matrix),v=V()
   let c=part.material.color.clone().add(part.material.emissive)
@@ -291,8 +296,7 @@ function brakeLights(obj,on){
  }
  rgb.needsUpdate=true
 }
-// A pointer keeps its role until release. Crossing a pedal while steering
-// must not switch to manual throttle or take a hand off the wheel.
+// A steering drag crossing the brake keeps its original role until release.
 const fingers=new Map()
 let steeringTouch=null
 
@@ -320,7 +324,6 @@ function finger(id,k,ended=false){
   document.querySelector('#touch [data-key="'+old+'"]')?.classList.remove('held')
  }
  if(k){
-  if(k==='arrowup')setAutoGas(false)
   press(k)
   document.querySelector('#touch [data-key="'+k+'"]')?.classList.add('held')
  }
@@ -350,13 +353,15 @@ function touchControls(){
  clearTouches()
  const pad=element('div')
  pad.id='touch'
- function pair(a,b,extra=''){
-  return '<div class="pad '+extra+'">'+[a,b].map(([k,t])=>'<button data-key="'+k+'">'+t+'</button>').join('')+'</div>'
+ const controls=element('div','pad')
+ for(const [key,label] of [['arrowleft','Left'],['arrowright','Right'],['arrowdown','Brake']]){
+  const b=element('button','',label)
+  b.dataset.key=key
+  if(key==='arrowdown')pad.append(b)
+  else controls.append(b)
  }
- pad.innerHTML=pair(['arrowleft','Left'],['arrowright','Right'])+pair(['arrowdown','Brake'],['arrowup','Gas'])+(manual?pair(['z','−'],['a','+'],'shift'):'')
- const middle=element('div','driveMode',throttleButton())
- if(race.t<0)middle.prepend(element('span','steerHint','Drag to steer'))
- pad.firstChild.after(middle)
+ pad.prepend(controls)
+ if(race.t<0)controls.after(element('span','steerHint','Drag to steer'))
  ui.append(pad)
  pad.oncontextmenu=e=>e.preventDefault()
  pad.onpointerdown=e=>{

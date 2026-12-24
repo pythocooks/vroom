@@ -8,10 +8,15 @@ function showStats(node,index,inspect){
  )
  if(inspect)node.append(inspect)
 }
+function policeButton(refresh){
+ const b=option('Police',police,()=>{police=!police;refresh()},'policeSwitch')
+ b.title='Switch all cars to police colors and flashing roof lights'
+ return b
+}
 function paintOptions(select){
  const swatches=element('div','swatches')
  colors.forEach((color,i)=>{
-  const b=option('',i===paint,()=>select(i),'paint')
+  const b=option('',!police&&i===paint,()=>{police=false;select(i)},'paint')
   b.style.setProperty('--paint',color)
   b.setAttribute('aria-label',paints[i]+' paint')
   swatches.append(b)
@@ -19,7 +24,7 @@ function paintOptions(select){
  return swatches
 }
 function showroom(){
- const original=[car,paint]
+ const original=[car,paint,police]
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2,-2,.1,60)
  lights(stage)
  const backdrop=document.createElement('canvas')
@@ -40,7 +45,7 @@ function showroom(){
  }
  let model,angle=.92,hold=null,frame,previous=0,spin=!matchMedia('(prefers-reduced-motion: reduce)').matches
  function leave(keep){
-  if(!keep)[car,paint]=original
+  if(!keep)[car,paint,police]=original
   cancelAnimationFrame(frame)
   stage.background.dispose()
   for(const o of pad.children)o.material.dispose()
@@ -54,6 +59,7 @@ function showroom(){
  const spec=element('div','spec')
  const stats=element('div','stats')
  const swatches=paintOptions(i=>{paint=i;loadCar()})
+ const toggle=policeButton(loadCar)
  function change(direction){car=(car+direction+cars.length)%cars.length;loadCar()}
  const prev=button('‹',()=>change(-1),'previous'),next=button('›',()=>change(1),'next')
  prev.setAttribute('aria-label','Previous car');next.setAttribute('aria-label','Next car')
@@ -62,16 +68,17 @@ function showroom(){
  panelBox.querySelector('.bar').append(index)
  area.append(view,hint)
  view.style.display='block'
- panelBox.append(area,element('div','pager',prev,spec,next),stats,swatches,choose)
+ panelBox.append(area,element('div','pager',prev,spec,next),stats,swatches,row(toggle,choose))
  function loadCar(){
   if(model){release(model);stage.remove(model)}
-  model=vehicle(car,colors[paint]);dents(model,0)
+  model=vehicle(car,colors[paint],police);dents(model,0)
   model.shadow.position.y=.015
   stage.add(model)
   index.textContent='Car '+(car+1)+' / 8'
   spec.replaceChildren(element('strong','',cars[car]),element('small','',classes[car>>1]+' · '+designs[car].body))
   showStats(stats,car)
-  Array.from(swatches.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===paint))
+  toggle.setAttribute('aria-pressed',String(police))
+  Array.from(swatches.children).forEach((b,i)=>b.setAttribute('aria-pressed',!police&&i===paint))
   render()
  }
  function render(){
@@ -86,12 +93,13 @@ function showroom(){
   camera.position.set(10*Math.sin(angle),4.45,10*Math.cos(angle))
   camera.lookAt(0,car===1?.85:.695,0)
   camera.updateProjectionMatrix()
+  flashLightbar(model,performance.now()/1000)
   renderer.render(stage,camera)
  }
  function tick(now){
   if(now-previous>=32){
    if(spin)angle+=Math.min(now-previous,64)*.00037
-   if(spin||area.clientWidth!==area.lastWidth||area.clientHeight!==area.lastHeight)render()
+   if(spin||police||area.clientWidth!==area.lastWidth||area.clientHeight!==area.lastHeight)render()
    area.lastWidth=area.clientWidth;area.lastHeight=area.clientHeight
    previous=now
   }

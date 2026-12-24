@@ -16,14 +16,18 @@ function pos(q,x=0,y=0){return q.p.clone().add(V(Math.cos(q.ang)*x,y,Math.sin(q.
 function miles(meters){return (Math.max(0,meters)/1609.344).toFixed(2)+' mi'}
 const lapLength=route=>planFor(route%6).length
 function release(root){
-root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
+root.traverse(o=>{if(o.isSprite){o.material.dispose();return}if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
 // Restarting a route keeps its scenery. Only cars, hazards and debris are new.
 function build(){
 if(builtRoute===race.id){release(movers);scene.remove(movers)}
 else buildCourse()
 debris=null
 movers=new T.Group();scene.add(movers)
-vehicles=[vehicle(car,colors[paint]),...race.bots.map(b=>vehicle((car+b.i+1)%8,colors[(paint+b.i+1)%6]))];movers.add(...vehicles)
+vehicles=[race,...race.bots].map((driver,index)=>
+ vehicle(modelOf(race,driver),colors[(race.paint+index)%colors.length],race.police))
+// Stagger light changes so the field doesn't flash or update its meshes in unison.
+if(race.police)vehicles.forEach((obj,i)=>obj.flashOffset=i*.137)
+movers.add(...vehicles)
 hazards()
 }
 function buildCourse(){
@@ -241,12 +245,13 @@ function placeCar(obj,b,a,yaw,braking){
  if(!obj.visible)return
  dents(obj,b.damage||0)
  brakeLights(obj,braking)
+ flashLightbar(obj,r.t)
  const spin=spinAngle(r,b),h=(b.jump||0)+bumpHeight(r,b)
  obj.position.copy(pos(a,b.x,h+.06))
  obj.rotation.set(a.slope+(b.pitch||0),-yaw-spin,b.bank||0,'YXZ')
  obj.shadow.position.y=.06-h
 }
-placeCar(vehicles[0],r,q,angle+(r.drift||0),!!(keys.arrowdown||keys.s||r.t<r.brakeUntil))
+placeCar(vehicles[0],r,q,angle+(r.drift||0),brakingNow(r))
 r.bots.forEach((b,j)=>{
  if(b.finishedAt!=null){vehicles[j+1].visible=false;return}
  const a=sample(b.d)
@@ -271,7 +276,7 @@ if(narrow){
  hud(trackName(race.id).toUpperCase(),6,30,7)
  R(5,34,x-9,2,'#635579');R(5,34,(x-9)*(r.d%roadLength)/roadLength,2,Y)
  R(W-66,44,63,31,'#101127de')
- hud(Math.floor(r.v),W-63,58,14);hud('MPH',W-36,58,6);hud((manual?'M':'A')+r.gear,W-19,58,9,Y)
+ hud(Math.floor(r.v),W-63,58,14);hud('MPH',W-36,58,6);hud('A'+r.gear,W-19,58,9,Y)
  hud('DMG '+r.damage+'%',W-63,70,6);R(W-33,65,26,5,'#49465b');R(W-33,65,.26*r.damage,5,'#ff5062')
  if(!r.wreck&&r.split&&r.t-r.lapStart<3)hud('LAP TIME  '+time(r.split),W/2-35,106,8)
 }else{
@@ -284,7 +289,7 @@ g.save();if(touch)g.translate(-8,124-H);R(W-119,H-62,119,19,'#131229dd')
 hud('DMG '+r.damage+'%',W-110,H-49,9)
 R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
 if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
-R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
+R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud('A'+r.gear,W-37,H-16,18,Y)
 g.restore()}
 g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=(narrow?41:78)/mapExtent.size
 g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.stroke(mapLine)
@@ -310,9 +315,6 @@ if(r.wreck){
  hud('RESPAWN IN '+left,W/2,y+14,10,Y)
  g.restore()
  return
-}
-if(manual&&r.gear<6&&r.v>=speeds[car]*(1-r.damage*.0012)*r.gear/6){
- g.save();g.textAlign='center';hud(touch?'SHIFT +':'SHIFT UP  [A]',W/2,H*.31,10,Y);g.restore()
 }
 if(r.t<.7){
  g.save();g.textAlign='center'

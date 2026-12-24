@@ -29,14 +29,15 @@ const designs=[
 ]
 const widths=designs.map(d=>d.w),lengths=designs.map(d=>d.l)
 function modelOf(r,b){return b===r?r.car:(r.car+b.i+1)%8}
-function vehicle(i,paint){
+function vehicle(i,paint,patrol=false){
+ if(patrol)paint=patrolBlue
  const spec=designs[i],{hull,glass,roof}=spec,w=spec.w/2,z=spec.l/2
  const obj=new T.Group(),ink='#101528',black='#080b15',metal='#b0bfd0',steel='#48546c'
  const windowColor='#18283f',red='#cd132e',white='#fff8d2',amber='#ffa732'
  const sides=[-1,1],up=[0,1,0],rear=[0,0,1],nose=[0,0,-1]
  const box=(...args)=>block(obj,...args)
  const shade=f=>'#'+new T.Color(paint).multiplyScalar(f).getHexString()
- const shadow=shade(.55),shine=shade(1.25)
+ const shadow=shade(.55),shine=patrol?'#34415b':paint==='#10131a'?'#3b424f':shade(1.25)
  const at=(profile,t)=>{
   const j=profile.findIndex(v=>v[0]>=t)
   if(j<0)return profile[profile.length-1]
@@ -99,7 +100,7 @@ function vehicle(i,paint){
    const pillar=i===7&&ta>=.208||i===6&&ta>=.334||i===5&&ta>=.425||i===2&&ta>=.495
    face(pillar?paint:windowColor,[a[0],b[0],b[1],a[1]],side)
    face(i===3||i===4?ink:paint,[a[1],b[1],b[2],a[2]],[s,1,0])
-   face(roofPanel?([3,4].includes(i)?ink:paint):rearPillar?'#1a2d49':'#233c56',
+   face(roofPanel?(patrol?patrolWhite:[3,4].includes(i)?ink:paint):rearPillar?'#1a2d49':'#233c56',
      [a[2],b[2],b[3],a[3]],[0,1,rearPillar?1:0])
    line(i<3?metal:ink,a[0],b[0],.021)
    if(!roofPanel||i===1)line(i===1?ink:paint,a[1],b[1],i===1?.065:rearPillar?.103:.056)
@@ -118,7 +119,7 @@ function vehicle(i,paint){
   box(i===3||i===7?ink:paint,s*(r*w+.116),belt+.04,-.236*z,.207,.103,.164)
   box(steel,s*(r*w+.118),belt+.036,-.236*z+.085,.17,.072,.023)
   // Door pulls, lower sills and model-specific side intakes.
-  for(const t of i<4?[.06,.412]:[.227]){
+  for(const t of patrol?[]:i<4?[.06,.412]:[.227]){
    const [,h,wide]=at(hull,t)
    box(i<3?metal:shadow,s*wide*w,h-.181,t*z,.035,.04,.184)
   }
@@ -127,23 +128,24 @@ function vehicle(i,paint){
    const bottom=s*w*at(hull,.09)[2]
    line(shadow,[bottom,.279,.09*z],[bottom,.833,.09*z],.014)
   }
-  if(i===0){
+  if(i===0&&!patrol){
    box(ink,s*w*.995,.535,0,.038,.051,2.07)
    box(steel,s*w*.992,.286,0,.042,.046,2.046)
   }
-  if(i===2||i===3){
+  if((i===2||i===3)&&!patrol){
    line(i===2?metal:ink,[s*w*.996,.297,-.948],[s*w*.996,.325,.969],.04)
    line(shine,[s*w*.998,.737,-1.288],[s*w*.963,.795,.376],.022)
   }
   if(i===1){
    box(ink,s*w, .848,1.33,.027,.046,1.97)
    box(steel,s*.721,1.837,.67,.072,.073,2.774)
-   box(ink,s*w*.998,.583,.853,.028,.68,.023)
+   if(!patrol)box(ink,s*w*.998,.583,.853,.028,.68,.023)
   }
   if(i>=6){
-   face(ink,[[s*w*.964,.316,.077],[s*w*.976,.626,.49],[s*w*.997,.761,.909],[s*w*.99,.317,.896]],side)
-   line(shine,[s*w*.969,.314,.077],[s*w*1.002,.744,.919],.043)
-   if(i===6)box(ink,s*w*.971,.479,0,.055,.048,1.98)
+   const intake=patrol?.477:.077
+   face(ink,[[s*w*.964,.316,intake],[s*w*.976,.626,.49],[s*w*.997,.761,.909],[s*w*.99,.317,.896]],side)
+   line(shine,[s*w*.969,.314,intake],[s*w*1.002,.744,.919],.043)
+   if(i===6&&!patrol)box(ink,s*w*.971,.479,0,.055,.048,1.98)
   }
   // Axle locations and tire widths are shared with the ramp contact test.
   for(const end of sides){
@@ -321,9 +323,12 @@ function vehicle(i,paint){
   }
  }
  const plateY=[.563,.545,.553,.569,.483,.499,.652,.476][i]
- box(black,0,plateY,z+.076,.481,.191,.055)
- box('#ffbd38',0,plateY,z+.111,.421,.144,.021)
- box(ink,0,plateY,z+.126,.287,.052,.016)
+ if(patrol)fitPoliceKit(obj,i,at,box,plateY)
+ else{
+  box(black,0,plateY,z+.076,.481,.191,.055)
+  box('#ffbd38',0,plateY,z+.111,.421,.144,.021)
+  box(ink,0,plateY,z+.126,.287,.052,.016)
+ }
  box(ink,0,.157,-z+.092,w*1.763,.071,.314)
  if(i<6)lamp(0,hull.at(-1)[1]-.054,.356,.033)
  for(const [k,points] of panels){

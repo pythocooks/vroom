@@ -48,6 +48,7 @@ function drawFinish(){
   obj.visible=true
   dents(obj,driver.damage||0)
   brakeLights(obj,false)
+  flashLightbar(obj,race.t+t)
   obj.shadow.position.y=.06
   obj.position.copy(pos(point,lane,.06))
   obj.rotation.set(point.slope,-point.ang,0,'YXZ')

@@ -49,10 +49,10 @@ with sync_playwright() as p:
             if i == 0:
                 page.locator('.car').nth(5).tap()
                 page.locator('.paint').nth(2).tap()
-                tap('Manual')
+                tap('Police')
             tap('Start race »')
             assert_race(index)
-            assert evaluate('[race.car,race.paint,race.manual]') == [5,2,True]
+            assert evaluate('[race.car,race.paint,race.police]') == [5,2,True]
             # Check actual geometry as well as the course label.
             paths.append(evaluate('path.filter((_,j)=>j%30===0).map(o=>o.p.toArray().map(Math.round))'))
             pause()
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     tap('Resume circuit')
     tap('Resume »')
     assert_race(1)
-    assert evaluate('race.d>roadLength && race.damage===14')
+    assert evaluate('race.d>roadLength && race.damage===14 && race.police && vehicles.every(o=>o.beacons)')
     assert evaluate('circuit && saved().layoutVersion===7')
     evaluate('race.d=roadLength+222')
     pause()

@@ -15,12 +15,11 @@ const handling=[
  {rating:4, grip:8.3,assist:.35,center:6.2,turn:1.98,limit:.27,slip:.18},
  {rating:3, grip:7,assist:.32,center:6,turn:2.04,limit:.28,slip:.22}
 ]
-const colors=['#ff293f','#ffac14','#26dce9','#9363ff','#e6eef6','#8bec36']
-const paints=['Red','Orange','Cyan','Violet','Pearl','Lime']
+const colors=['#ff293f','#ffac14','#26dce9','#9363ff','#e6eef6','#8bec36','#10131a']
+const paints=['Red','Orange','Cyan','Violet','Pearl','Lime','Black']
 const laps=3,score=[10,7,5,3,2,1]
 const touchDevice=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
-let selectedRoute=0,car=0,paint=0,manual=false,circuit=false,legacy=0
-let autoGas=localStorage.nycAutoGas==null ? touchDevice : localStorage.nycAutoGas==='on'
+let selectedRoute=0,car=0,paint=0,police=false,circuit=false,legacy=0
 let state,race,keys={},backAction,garageBack
 const trackName=route=>names[route%6]
 const variantName=route=>variants[Math.floor(route/6)]
@@ -117,7 +116,7 @@ function cityCircuit(){
      text('Earn 10, 7, 5, 3, 2 or 1 point per race. Progress saves automatically on this browser.'),
      actions(primary('Choose car »',choose)))
  }else{
-   box.append(note('Race '+(a.id+1)+' of 24'),text(routeLabel(a.id)),text(cars[a.car]+' · '+a.points+' pts'),
+   box.append(note('Race '+(a.id+1)+' of 24'),text(routeLabel(a.id)),text(cars[a.car]+(a.police?' · Police':'')+' · '+a.points+' pts'),
     actions(button('New circuit',()=>{
       const confirm=panel('New circuit',cityCircuit)
       confirm.append(text('Starting the first race will replace your saved circuit.'),actions(button('Cancel',cityCircuit),primary('Choose car',choose)))
@@ -167,7 +166,7 @@ function tracks(){
  names.forEach((name,i)=>{
   const route=6*Math.floor(selectedRoute/6)+i
   const img=element('img')
-  img.src='route'+i+'.jpg?v=11'
+  img.src='route'+i+'.jpg?v=12'
   img.alt=''
   const tile=button(element('span','preview',img,routePreview(route)),()=>{
     selectedRoute=route
@@ -190,10 +189,12 @@ function garage(){
  const stats=element('div','stats')
  const swatches=paintOptions(i=>{paint=i;show()})
  const inspect=button('3D view',showroom,'inspect')
- const gears=row()
+ const toggle=policeButton(show)
  function show(){
-  grid.style.setProperty('--atlas','url(cars'+paint+'.webp?v=11)')
-  for(const [group,index] of [[grid,car],[swatches,paint],[gears,+manual]]){
+  grid.classList.toggle('patrol',police)
+  grid.style.setProperty('--atlas','url(cars'+(police?'Police':paint)+'.webp?v=12)')
+  toggle.setAttribute('aria-pressed',String(police))
+  for(const [group,index] of [[grid,car],[swatches,police?-1:paint]]){
    Array.from(group.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
   }
   showStats(stats,car,inspect)
@@ -201,14 +202,15 @@ function garage(){
  cars.forEach((name,i)=>{
    const art=element('span','model')
    art.style.backgroundPosition=(i%4*100/3)+'% '+(i<4?0:100)+'%'
+   art.style.setProperty('--redRow',i<4?'0%':'33.33333%')
+   art.style.setProperty('--blueRow',i<4?'66.66667%':'100%')
    const label=element('span','carName',name,element('small','',classes[i>>1]))
    const card=option(art,i===car,()=>{car=i;show()},'car')
    card.append(label)
    grid.append(card)
  })
- gears.append(option('Automatic',!manual,()=>{manual=false;show()}),option('Manual',manual,()=>{manual=true;show()}))
  const launch=primary('Start race »',()=>start())
- const settings=element('div','settings',stats,swatches,gears,launch)
+ const settings=element('div','settings',stats,swatches,toggle,launch)
  box.append(route,element('div','garageBody',grid,settings))
  show()
  focusButton(launch)
@@ -224,27 +226,11 @@ function soundButtons(){
   return b
  }))
 }
-function setAutoGas(enabled){
- if(autoGas===enabled)return
- autoGas=enabled
- write('nycAutoGas',enabled?'on':'off')
- ui.querySelectorAll('.autoGas').forEach(showThrottle)
-}
-function showThrottle(b){
- b.textContent='Auto gas '+(autoGas?'on':'off')
- b.setAttribute('aria-pressed',String(autoGas))
-}
-function throttleButton(){
- const b=button('',()=>setAutoGas(!autoGas),'autoGas')
- showThrottle(b)
- return b
-}
 function controls(){
  const box=panel('Controls & sound',home)
- box.append(soundButtons(),throttleButton(),
-   text(touchDevice?'Drag left or right on the road to steer. Drag farther for a tighter turn. Lift to straighten, or use the arrows.':'With auto gas on, hold the down arrow to brake.'),
-   text(touchDevice?'Hold Brake to slow down. Touch Gas to take over, then hold to accelerate or release to coast. Tap Auto gas to switch it back on.':'↑ Gas   /   ↓ Brake   /   ← → Steer   /   Esc Pause'),
-   text(touchDevice?'Manual transmission uses + to shift up and − to shift down.':'Manual transmission uses A to shift up and Z to shift down.'),
+ box.append(soundButtons(),
+   text('Acceleration and gear changes are automatic. Release the brake to speed up.'),
+   text(touchDevice?'Drag left or right to steer, or use the arrows. Lift to straighten. Hold Brake to slow down.':'Steer with ← and → or A and D. Hold ↓ or S to brake. Press Esc to pause.'),
    text('Yellow chevrons mark jumps. Avoid rainbow oil slicks and broken pavement. Brake for crossing animals.'),
    text('Each lap repairs 25% damage. At 100%, your car explodes and returns after 3 seconds.'),
    text('Times and circuit progress save on this browser.'))
@@ -260,9 +246,9 @@ function board(){
  prev.setAttribute('aria-label','Previous track')
  next.setAttribute('aria-label','Next track')
  const entries=element('div','entries')
- times(selectedRoute,legacy).forEach(([t,i,m,name],j)=>{
+ times(selectedRoute,legacy).forEach(([t,i,,name,patrol],j)=>{
   entries.append(element('div','entry',element('span','','#'+(j+1)),element('span','',name||'Driver'),
-   element('span','',cars[i]+' · '+(m?'MT':'AT')),element('strong','',time(t))))
+   element('span','',cars[i]+(patrol?' · Police':'')),element('strong','',time(t))))
  })
  if(!entries.childElementCount)entries.append(text('No times yet'))
  const raceRoute=primary('Race this route »',()=>{circuit=false;garageBack=board;garage()})
@@ -278,7 +264,7 @@ function pauseRace(){
  backAction=continueRace
  box.append(note(routeLabel(race.id)),text('Lap '+Math.min(laps,Math.floor(race.d/roadLength)+1)+' / 3 · '+miles(laps*roadLength-race.d)+' left · '+time(Math.max(0,race.t))),
     play,row(button('Restart race',()=>start(race.points,race.stand)),button(circuit?'Save & exit':'Change track',circuit?home:singleRace)),
-    soundButtons(),throttleButton())
+    soundButtons())
  if(!circuit)box.append(button('Main menu',home))
  focusButton(play)
 }
@@ -299,7 +285,8 @@ function finish(){
   const name=field.value.trim().toUpperCase().slice(0,12)
   if(!name){field.value='';field.reportValidity();return}
   write('nycDriver',name)
-  table.push([race.t,car,manual,name])
+  // Leave the third slot unused to keep driver names compatible with older scores.
+  table.push([race.t,car,null,name,race.police])
   write(timeKeys[0]+race.id,JSON.stringify(table.sort((a,b)=>a[0]-b[0]).slice(0,10)))
   results()
  }

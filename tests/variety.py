@@ -20,13 +20,13 @@ with sync_playwright() as p:
       function check(v,m){if(!v)throw Error(m)}
       const idle=sounds.motor.src
       check(idle.loop&&sounds.motor.rate===.51,'idle')
-      race.t=0;keys.arrowup=true;race.bots=[];obstacles=[]
+      race.t=0;race.bots=[];obstacles=[]
       const drops=[]
       for(let i=0;i<500;i++){
-        const gear=race.gear,rate=engineState(race,true,false).rate
+        const gear=race.gear,rate=engineState(race,false).rate
         update(.016)
         if(gear!==race.gear){
-          check(engineState(race,true,false).rate<rate,'shift failed to reduce pitch')
+          check(engineState(race,false).rate<rate,'shift failed to reduce pitch')
           drops.push(gear)
         }
       }
@@ -37,14 +37,18 @@ with sync_playwright() as p:
       for(let i=0;i<100;i++){update(.016);mix();check(sounds.motor.rate===pitch&&src===sounds.motor.src,'false acceleration')}
       check(race.load<.001,'cruise')
       const cruise=sounds.motor.level
-      keys.arrowup=false;keys.arrowdown=true
+      keys.arrowdown=true
       for(let i=0;i<10;i++)update(.016)
       mix()
       check(sounds.motor.rate<pitch&&sounds.motor.level<cruise,'braking')
       const brake=sounds.motor.rate
-      manual=true;race.gear=5;mix()
-      check(sounds.motor.rate>brake,'manual downshift')
-      manual=false;pauseRace();mix()
+      for(let i=0;i<30;i++)update(.016)
+      check(race.gear<6,'automatic downshift')
+      keys.arrowdown=false
+      const slower=race.v
+      for(let i=0;i<10;i++)update(.016)
+      check(race.v>slower,'automatic acceleration after braking')
+      pauseRace();mix()
       check(!sounds.motor.src,'silence on pause')
       return {drops,pitch,brake}
     }"""),flush=True)
@@ -68,7 +72,7 @@ with sync_playwright() as p:
         page.get_by_role('button',name=label,exact=True).click()
         assert name in page.locator('.entries').text_content()
     print('Transferred progress and archived scores passed',flush=True)
-    ev('circuit=false;autoGas=true')
+    ev('circuit=false')
     # Simulate a full race with steering feedback, traffic and real collision logic.
     for route in range(24):
         result=ev("""index=>{

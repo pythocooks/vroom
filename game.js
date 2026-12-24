@@ -4,7 +4,7 @@ const rnd=()=> (seed=seed*16807%2147483647)/2147483647
 function R(x,y,w,h,k){g.fillStyle=k;g.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
 function direction(){return [1,-1,-1,1][Math.floor(race.id/6)]}
 function newRace(points=0,stand=[0,0,0,0,0]){
- return {layoutVersion:7,id:selectedRoute,car,manual,paint,points,stand,
+ return {layoutVersion:7,id:selectedRoute,car,police,paint,points,stand,
   d:0,x:0,v:0,gear:1,t:-3,jump:0,damage:0,hitAt:-10,lapStart:0,
   bots:stand.map((_,i)=>({d:10+i*10,x:i%2?4:-4,i}))}
 }
@@ -16,7 +16,9 @@ function resume(){
  circuit=true
  race=saved()
  selectedRoute=race.id
- car=race.car;paint=race.paint;manual=race.manual
+ car=race.car;paint=race.paint;police=race.police===true
+ race.police=police
+ delete race.manual
  if(!race.layoutVersion){
   // Pre-redesign saves measured progress in meters on the old courses.
   const oldLengths=[2414.273646,2614.578935,2850.151227,2751.655729,2807.732063,3081.095687]
@@ -50,6 +52,7 @@ function continueRace(){
 }
 function save(){if(circuit)write('nyc3Circuit',JSON.stringify(race))}
 function place(){return standings(race).indexOf(race)+1}
+function brakingNow(r){return !!(keys.arrowdown||keys.s||r.t<r.brakeUntil)}
 function update(dt){
 let r=race;r.t+=dt;if(r.t<0)return
 if(r.damage>=100&&!r.wreck)explode(r,r)
@@ -60,22 +63,13 @@ if(r.wreck){
 }
 const previousSpeed=r.v
 let max=speeds[car]*(1-r.damage*.0012),v=r.v/max
-if(!manual){
- // Leave a small gap between upshift and downshift speeds.
- const gear=Math.min(6,1+Math.floor(v*5.7))
- if(gear>r.gear||v*5.7<r.gear-1.11)r.gear=gear
-}
-let gas=autoGas||keys.arrowup||keys.w,brake=keys.arrowdown||keys.s
-// The old manual limiter could kick in below the automatic 5 → 6 shift.
-const limit=manual?Math.min(max,max*(r.gear/6+.035)):max
+// The automatic gearbox leaves a small gap between upshift and downshift.
+const gear=Math.min(6,1+Math.floor(v*5.7))
+if(gear>r.gear||v*5.7<r.gear-1.11)r.gear=gear
 const power=(6+car%2+(car>>1))*4*(1-v*.45)/Math.max(1,r.gear-v*6)
-if(isSpinning(r,r))gas=false
-if(r.t<r.brakeUntil)brake=true
-if(brake||!gas)r.v=Math.max(0,r.v-dt*(brake?85:12))
-else if(r.v>limit)r.v=Math.max(limit,r.v-20*dt)
-else r.v=Math.min(limit,r.v+dt*power)
-r.v=Math.min(max,r.v)
-let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.aKey))
+const acceleration=brakingNow(r)?-85:isSpinning(r,r)?-12:power
+r.v=Math.min(max,Math.max(0,r.v+dt*acceleration))
+let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.a))
 if(!steer&&steeringTouch)steer=steeringTouch.value
 if(isSpinning(r,r))steer=0
 let prev=Math.floor(r.d/roadLength)
@@ -98,9 +92,7 @@ if(Math.floor(r.d/roadLength)>prev){
 function press(k){
  if(state!=='race')return
  keys[k]=true
- if(k==='a'&&!manual)keys.aKey=true
  if(k==='escape'||k==='p')pauseRace()
- else if(manual&&!race.wreck)race.gear=Math.min(6,Math.max(1,race.gear+(k==='a'?1:k==='z'?-1:0)))
 }
 function moveFocus(key){
  const buttons=Array.from(ui.querySelectorAll('button'))
@@ -133,7 +125,7 @@ onkeydown=e=>{
  }else if(key==='escape'&&backAction&&!e.repeat)backAction()
  else if(key.startsWith('arrow')){e.preventDefault();moveFocus(key)}
 }
-onkeyup=e=>{const k=e.key.toLowerCase();keys[k]=false;if(k==='a')keys.aKey=false}
+onkeyup=e=>{keys[e.key.toLowerCase()]=false}
 onblur=pauseRace
 onpagehide=()=>{if(state==='race')save()}
 function size(){
