@@ -1,3 +1,4 @@
+const c=document.getElementById('c')
 const T=THREE,V=(...v)=>new T.Vector3(...v),renderer=new T.WebGLRenderer({antialias:!navigator.maxTouchPoints,preserveDrawingBuffer:false}),view=renderer.domElement
 view.style.imageRendering='auto';view.style.display='none';document.body.insertBefore(view,c)
 const cam=new T.PerspectiveCamera(65,1,.15,1500),cube=new T.BoxGeometry(),materials={}
@@ -50,9 +51,6 @@ let shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:
 return car}
 function lights(s){
 s.add(new T.HemisphereLight(0xfffaff,0xb4a1ad,1.85));let sun=new T.DirectionalLight(0xffe0ba,2.15);sun.position.set(60,90,-35);s.add(sun)}
-function preview(i){
-let s=new T.Scene();lights(s);s.background=new T.Color('#242441');s.add(vehicle(i,colors[paint]))
-let camera=new T.PerspectiveCamera(30,2,.1,50);camera.position.set(5,3.1,5.6);camera.lookAt(0,.7,0);renderer.setSize(320,160,false);renderer.render(s,camera);return view.toDataURL()}
 const N=720,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 function sample(d){
 let n=d/roadLength*N,j=Math.floor(n),t=n-j,a=path[(j%N+N)%N],b=path[((j+1)%N+N)%N]
@@ -61,13 +59,13 @@ function pos(q,x=0,y=0){return q.p.clone().add(V(Math.cos(q.ang)*x,y,Math.sin(q.
 function build(){
 if(scene){scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
 scene=new T.Scene();lights(scene)
-let i=id%6,skyColor=['#ffa887','#86d6fc','#633d86','#ffd6ad','#1d2e59','#ff9979'][i]
+let i=race.id%6,skyColor=['#ffa887','#86d6fc','#633d86','#ffd6ad','#1d2e59','#ff9979'][i]
 scene.background=new T.Color(skyColor);scene.fog=new T.FogExp2(skyColor,.0036)
-let pts=[],reverse=id>=12?-1:1,mirror=Math.floor(id/6)%2?-1:1
+let pts=[],reverse=race.id>=12?-1:1,mirror=Math.floor(race.id/6)%2?-1:1
 for(let j=0;j<120;j++){
 let a=j*Math.PI/60*reverse,r=1+.19*Math.sin((3+i%3)*a+i)+.085*Math.cos((6+i%4)*a)
 pts.push(V(mirror*370*r*Math.cos(a),15*Math.sin(3*a)+6*Math.sin((7+i)*a),-r*(300+i*20)*Math.sin(a)))}
-let curve=new T.CatmullRomCurve3(pts,true);curve.arcLengthDivisions=3000;roadLength=curve.getLength();lengths[i]=roadLength
+let curve=new T.CatmullRomCurve3(pts,true);curve.arcLengthDivisions=3000;roadLength=curve.getLength()
 path=Array.from({length:N},(_,j)=>{let p=curve.getPointAt(j/N),v=curve.getTangentAt(j/N);return {p,ang:Math.atan2(v.x,-v.z),slope:Math.asin(v.y)}})
 meshData=[];let dummy=new T.Object3D()
 function box(q,x,y,w,h,d,k,tilt=0,roll=0){
@@ -107,7 +105,7 @@ for(let z of [-1,1])box(a,side*15,2.7+z*.53,1.8,.47,.31,D,0,side*z*.73)}
 if(i==0&&j<100){
 if(j%20==0){box(a,side*17,14,3,34,4,'#954740');box(a,0,26,36,3,3,'#ad5243')}
 let h=8+19*Math.pow(j%20/10-1,2)
-box(a,side*16.8,h/2,.16,h,.16,D);box(a,side*16.8,h,.5,.5,step*1.55,'#ac4439',Math.atan((j%20-9.5)*.8))}
+box(a,side*16.8,h/2,.16,h,.16,D);box(a,side*16.8,h,.5,.5,Math.hypot(step,(j%20-10)*.38)*1.21,'#ac4439',Math.atan((j%20-10)*.38/step))}
 else if(i==1||i==5&&side<0){
 if(j%2==0){let x=side*(20+12*rnd());box(a,x,3,1,7,1,'#653738');box(a,x,7,5,6,5,i==1?'#36844b':'#d95836');box(a,x,10,3,3,3,i==1?'#77b642':'#ff9738')}}
 else if(j%5==0&&!(i==3&&side==1)){
@@ -128,7 +126,10 @@ let group=meshData.slice(start,start+240),batch=new T.InstancedMesh(cube,mat('#f
 group.forEach(([m,k],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,k)});batch.computeBoundingSphere();scene.add(batch)}
 meshData=null
 vehicles=[vehicle(car,colors[paint]),...race.bots.map(b=>vehicle((car+b.i+1)%8,colors[(paint+b.i+1)%6]))];scene.add(...vehicles)
-hazards();renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+hazards()
+}
+function resizeView(){
+renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
 function rampX(j){return (Math.floor(j/90)%2?6:-6)*direction()}
 function physics(r,dt,v,steer){
@@ -181,14 +182,14 @@ if(narrow){
  R(2,5,x-2,33,'#101127de')
  hud('#'+place()+'/6',6,19,13,Y);hud('LAP '+lap+'/3',38,18,8)
  hud(time(Math.max(0,r.t)),x-38,18,8)
- hud(names[id%6].toUpperCase(),6,30,7)
+ hud(trackName(race.id).toUpperCase(),6,30,7)
  R(5,34,x-9,2,'#635579');R(5,34,(x-9)*(r.d%roadLength)/roadLength,2,Y)
  R(W-66,44,63,31,'#101127de')
  hud(Math.floor(r.v),W-63,58,14);hud('MPH',W-36,58,6);hud((manual?'M':'A')+r.gear,W-19,58,9,Y)
  hud('DMG '+r.damage+'%',W-63,70,6);R(W-33,65,26,5,'#49465b');R(W-33,65,.26*r.damage,5,'#ff5062')
  if(r.split&&r.t-r.lapStart<3)hud('LAP TIME  '+time(r.split),W/2-35,106,8)
 }else{
-R(0,8,125,36,'#101127dc');hud('#'+place()+'/6',9,29,21,Y);hud(names[id%6].toUpperCase(),9,40,9)
+R(0,8,125,36,'#101127dc');hud('#'+place()+'/6',9,29,21,Y);hud(trackName(race.id).toUpperCase(),9,40,9)
 hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*(r.d%roadLength)/roadLength,3,Y)
 
 hud('LAP '+lap+'/'+laps,W/2-21,49,11,Y)
@@ -200,6 +201,25 @@ if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
 g.restore()}
 if(r.t-r.impactAt<.8)hud(r.impact+' HIT',W/2-30,H*.4,9,Y)
-g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=narrow?.043:.077;g.scale(scale,scale);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke();g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,60,0,7);g.fill();g.restore()
-if(r.t<.7)hud(r.t<0?Math.ceil(-r.t):'GO!',W/2-12,H*.43,38,Y)
+g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=narrow?.043:.077;g.scale(scale,scale);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke()
+for(let b of r.bots){
+ const {p}=path[Math.floor(b.d/roadLength*N)%N]
+ g.fillStyle='#a086ff'
+ g.beginPath();g.arc(p.x,p.z,38,0,7);g.fill()
+}
+g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,64,0,7);g.fill();g.restore()
+if(manual&&r.gear<6&&r.v>=speeds[car]*(1-r.damage*.0012)*r.gear/6){
+ g.save();g.textAlign='center';hud(touch?'SHIFT +':'SHIFT UP  [A]',W/2,H*.31,10,Y);g.restore()
+}
+if(r.t<.7){
+ g.save();g.textAlign='center'
+ hud(r.t<0?Math.ceil(-r.t):'GO!',W/2,H*.43,36,Y)
+ if(r.t<0){
+  let label=routeLabel(r.id).toUpperCase()
+  let size=Math.min(11,1.33*W/label.length)
+  R(W/2-0.33*size*label.length-6,H*.45,.66*size*label.length+12,size+8,'#110e23e6')
+  hud(label,W/2,H*.45+size+3,size)
+ }
+ g.restore()
+}
 }

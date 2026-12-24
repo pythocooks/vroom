@@ -30,14 +30,6 @@ function sound(k,volume,rate=1){
 }
 addEventListener('pointerdown',unlock,true)
 addEventListener('keydown',unlock,true)
-function audioButtons(){
- return '<div class=row>'+['Music','Effects'].map(k=>'<button onclick="toggleSound(this)">'+k+' '+(localStorage[k]=='off'?'OFF':'ON')+'</button>').join('')+'</div>'
-}
-function toggleSound(b){
- let k=b.textContent.split(' ')[0]
- localStorage[k]=localStorage[k]=='off'?'on':'off'
- b.textContent=k+' '+localStorage[k].toUpperCase()
-}
 function mix(){
  if(!ctx)return
  const active=state==='race'&&!document.hidden&&localStorage.Effects!=='off'
@@ -55,9 +47,9 @@ let obstacles=[]
 function hazards(){
  obstacles=[]
  for(let j=0;j<16;j++){
-  let type=(j+id%6)%4,station=20+45*j
-  let d=roadLength*(id>=12?1-station/N:station/N)
-  let x=((j*7+id%6*3)%5-2)*4*direction(),q=sample(d),obj=new T.Group()
+  let type=(j+race.id%6)%4,station=20+45*j
+  let d=roadLength*(race.id>=12?1-station/N:station/N)
+  let x=((j*7+race.id%6*3)%5-2)*4*direction(),q=sample(d),obj=new T.Group()
   obj.position.copy(pos(q,x,.04));obj.rotation.set(q.slope,-q.ang,0,'YXZ')
   scene.add(obj)
   const part=(k,x,y,w,h,z)=>block(obj,k,x,y,0,w,h,z)
@@ -122,7 +114,7 @@ function traffic(r,dt){
   if(b.d>=laps*roadLength)continue
   let turn=wrap(sample(b.d+38).ang-sample(b.d).ang)
   let lead=b.d-r.d
-  let pace=.91+.024*((b.i+id)%5)+Math.max(-.105,Math.min(.085,-lead/1400))
+  let pace=.91+.024*((b.i+race.id)%5)+Math.max(-.105,Math.min(.085,-lead/1400))
   let target=speeds[car]*.447*pace*(1-(b.damage||0)*.0012)*(1-Math.min(.39,Math.abs(turn)*.49))
   let lane=(b.i-2)*3.65+Math.sin(b.d/97+b.i)*1.4+turn*2
   for(let o of obstacles){
@@ -225,7 +217,7 @@ function touchControls(){
  function pair(a,b,extra=''){
   return '<div class="pad '+extra+'">'+[a,b].map(([k,t])=>'<button data-key="'+k+'">'+t+'</button>').join('')+'</div>'
  }
- pad.innerHTML=pair(['arrowleft','◀︎'],['arrowright','▶︎'])+pair(['arrowdown','Brake'],['arrowup','Gas'])+(manual?pair(['z','−'],['a','+'],'shift'):'')
+ pad.innerHTML=pair(['arrowleft','Left'],['arrowright','Right'])+pair(['arrowdown','Brake'],['arrowup',autoGas?'Auto':'Gas'])+(manual?pair(['z','−'],['a','+'],'shift'):'')
  ui.append(pad)
  pad.oncontextmenu=e=>e.preventDefault()
  pad.onpointerdown=e=>{
