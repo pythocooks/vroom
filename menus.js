@@ -160,7 +160,7 @@ function tracks(){
  names.forEach((name,i)=>{
   const route=6*Math.floor(selectedRoute/6)+i
   const img=element('img')
-  img.src='route'+i+'.jpg?v=7'
+  img.src='route'+i+'.jpg?v=8'
   img.alt=''
   const tile=button(element('span','preview',img,routePreview(route)),()=>{
     selectedRoute=route
@@ -243,7 +243,8 @@ function controls(){
    text(touchDevice?'Drag left or right on the road to steer. Drag farther for a tighter turn. Lift to straighten, or use the arrows.':'With auto gas on, hold the down arrow to brake.'),
    text(touchDevice?'Hold Brake to slow down. Touch Gas to take over, then hold to accelerate or release to coast. Tap Auto gas to switch it back on.':'↑ Gas   /   ↓ Brake   /   ← → Steer   /   Esc Pause'),
    text(touchDevice?'Manual transmission uses + to shift up and − to shift down.':'Manual transmission uses A to shift up and Z to shift down.'),
-   text('Yellow chevrons mark jumps. Each lap repairs 25% damage. At 100% damage, you explode and return after 3 seconds.'),
+   text('Yellow chevrons mark jumps. Avoid rainbow oil slicks and broken pavement. Brake for crossing animals.'),
+   text('Each lap repairs 25% damage. At 100%, your car explodes and returns after 3 seconds.'),
    text('Times and circuit progress save on this browser.'))
 }
 function board(){

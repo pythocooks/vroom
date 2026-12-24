@@ -6,8 +6,11 @@ let scene,path,vehicles,meshData,roadLength
 function mat(k){return materials[k]??=new T.MeshLambertMaterial({color:k})}
 function block(parent,k,x,y,z,w,h,d){
 let o=new T.Mesh(cube,mat(k));o.position.set(x,y,z);o.scale.set(w,h,d);parent.add(o);return o}
+const widths=[1.84,1.8,2,2.06,2.01,2.12,2.18,2.2]
+const lengths=[4.1,3.7,4.6,4.5,4.4,4.7,4.6,4.8]
+function modelOf(r,b){return b===r?r.car:(r.car+b.i+1)%8}
 function vehicle(i,k){
-let car=new T.Group(),w=[1.84,1.8,2,2.06,2.01,2.12,2.18,2.2][i],h=[1.52,1.65,1.42,1.36,1.25,1.3,1.15,1.18][i],d=[4.1,3.7,4.6,4.5,4.4,4.7,4.6,4.8][i],z=d/2,b='#151929'
+let car=new T.Group(),w=widths[i],h=[1.52,1.65,1.42,1.36,1.25,1.3,1.15,1.18][i],d=lengths[i],z=d/2,b='#151929'
 function box(...a){return block(car,...a)}
 box(b,0,.29,0,w,.22,d)
 box(k,0,.62,0,w,.57,d)
@@ -34,9 +37,18 @@ box(k,a*w*.514,1,-.63,.24,.13,.29)
 box(k,a*w*.49,.39,0,.14,.15,d*.9)
 box(b,a*w*.31,.72,z,.71,.265,.03)
 for(let j=0;j<(i%3==0?2:1);j++){
-let lamp=box('#ff2530',a*(w*.31+(i%3?0:j*.32-.16)),.73,z+.025,i%3?.58:.24,.135,.04)
-lamp.material.emissive.setHex(0xb30913)}
-box('#fff4bc',a*w*.31,.73,-z,.6,.18,.05)
+let lamp=box('#83091d',a*(w*.31+(i%3?0:j*.32-.16)),.73,z+.025,i%3?.58:.24,.135,.04)
+lamp.tail=true}
+const sport=i>=4,tilt=sport?a*.15:0
+box(b,a*w*.316,.733,-z-.018,w*.31,.245,.072).rotation.z=tilt
+box('#fff9dc',a*w*.315,.745,-z-.064,w*.257,sport?.1:.143,.055).rotation.z=tilt
+box('#ff9b20',a*w*.449,.728,-z-.073,.062,.136,.048).rotation.z=tilt
+box(b,a*w*.36,.39,-z-.038,.38,.193,.09)
+box('#536277',a*w*.36,.396,-z-.092,.27,.033,.02)
+if(i===7||i===4){
+ for(let j=0;j<3;j++)box(b,a*(.49-j*.03),.978,-1.38-j*.128,.27,.025,.067).rotation.y=a*.21
+}
+if(i===0||i===1)box('#fcd78c',a*w*.37,.392,-z-.104,.135,.09,.027)
 box('#85929f',a*w*.33,.29,z,.24,.13,.15)
 box(b,a*w*.33,.29,z+.08,.19,.095,.02)
 for(let t of [-1,1])for(let [r,depth,color] of [[.39,.34,'#0c0e16'],[.26,.36,'#c0cadb'],[.19,.37,'#303644'],[.09,.38,'#efae4c']]){
@@ -44,8 +56,16 @@ let tire=new T.Mesh(new T.CylinderGeometry(r,r,depth,16),mat(color));tire.rotati
 if(i%2||i>4)box(b,a*.66,1.1,z-.23,.08,.36,.12)
 if(i==2||i==5)box(F,a*.18,.984,-1.6,.21,.02,1.1)}
 if(i%2||i>4)box(i>4?b:k,0,1.31,z-.2,w*1.07,.094,.38)
+// The front is prominent when the finish camera comes around.
+box(b,0,.195,-z+.038,w*1.024,.115,.38)
+box('#101123',0,.388,-z-.042,w*(i<4?.44:.47),.24,.096)
+for(const y of [.332,.41,.482])box('#464962',0,y,-z-.103,w*.37,.023,.023)
+if(i<4)box(b,0,.72,-z-.03,w*.298,.205,.062)
+box('#ffcf55',0,.752,-z-.081,.126,.068,.032)
+if(i===2||i===5)for(const side of [-1,1])box(F,side*.18,.911,-z+.06,.21,.025,.19)
 box(b,0,.47,z,w*.96,.08,.035)
 box(Y,0,.585,z+.04,.48,.21,.04);box(b,0,.59,z+.065,.33,.067,.01)
+box('#41121c',0,.956,z-.04,w*.38,.085,.19).tail=true
 if(i>3)for(let j=0;j<5;j++)box(b,0,.99,1.4+j*.115,1,.03,.055)
 let shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x101123,transparent:true,opacity:.55}));shadow.rotation.x=-Math.PI/2;shadow.scale.set(w*.72,d*.61,1);shadow.position.y=.06;car.add(shadow);car.shadow=shadow
 return car}
@@ -169,23 +189,48 @@ let heading=wrap(r.slide-q.ang)
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
 if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;r.drift=0;crash(r,15)}
-const n=r.d/roadLength*N%N,launch=nearbyLaunch(n)
-const ramp=launch&&Math.abs(r.x-launch.x)<rampHalfWidth
-if(ramp&&!air&&n-launch.j<.6)r.onRamp=true
-// The jump is measured above the local road so downhill sections cannot prolong flight.
-if(r.onRamp&&ramp){
- r.jump=(n-launch.j)*rampRise;r.vy=0
-}else{
- if(r.onRamp){
-  r.onRamp=false
-  r.vy=!launch?Math.min(5.6,speed*.085):0
- }
- if(r.jump>0||r.vy>0){
-  r.vy-=34*dt;r.jump=Math.max(0,r.jump+r.vy*dt)
-  if(!r.jump)r.vy=0
- }
-}
+rideRamp(r,r,dt,speed,wrap(r.yaw+(r.drift||0)-q.ang))
 traffic(r,dt)
+}
+// Test both tires on both axles, using the same widths and offsets as the mesh.
+// The front wheels can climb a ramp even when the center misses or joins late.
+function rideRamp(r,b,dt,speed,angle=0){
+ const model=modelOf(r,b),step=roadLength/N
+ const axle=lengths[model]*.312,track=widths[model]/2-.105
+ const sin=Math.sin(angle),cos=Math.cos(angle)
+ const station=b.d/step%N
+ const ramp=nearbyLaunch(station,axle/step+.2)
+ let height=0,side=0,contact=false
+ if(ramp&&(!(b.jump>0)||b.onRamp)){
+  const along=(station-ramp.j)*step
+  for(const wheel of [-1,1]){
+   for(const end of [-1,1]){
+    const x=b.x+wheel*track*cos+end*axle*sin
+    const z=along+end*axle*cos-wheel*track*sin
+    if(z<0||z>4*step+.2||Math.abs(x-ramp.x)>rampHalfWidth+.17)continue
+    contact=true
+    height=Math.max(height,Math.min(4,z/step)*rampRise)
+    side|=wheel<0?1:2
+   }
+  }
+ }
+ // Launch at the lip. Do not reattach the rear axle after takeoff.
+ if(contact&&(!b.onRamp||(station-ramp.j)*step+axle*cos<4*step)){
+  b.onRamp=true;b.jump=Math.max(height,b.jump||0);b.vy=0
+  b.bank=side===3?0:(side===1?-.105:.105)
+  b.pitch=Math.atan(rampRise/step)
+  return
+ }
+ if(b.onRamp){
+  b.vy=b.jump>2.35?Math.min(5.6,speed*.085):0
+  b.onRamp=false
+ }
+ if(b.jump>0||b.vy>0){
+  b.vy-=34*dt;b.jump=Math.max(0,b.jump+b.vy*dt)
+  b.bank=(b.bank||0)*Math.exp(-dt*5)
+  b.pitch=Math.atan(b.vy/66)
+  if(!b.jump)b.vy=b.pitch=b.bank=0
+ }
 }
 // Wrecks use simulation time, so a paused or reloaded race resumes the same blast.
 let debris
@@ -243,14 +288,22 @@ function drawBlasts(r){
 }
 function draw(){
 let touch=!!document.getElementById('touch'),r=race,q=sample(r.d),angle=r.yaw??q.ang
-function placeCar(obj,a,x,h,yaw){
-obj.position.copy(pos(a,x,h+.06));obj.rotation.set(a.slope+(h?Math.atan(r.vy/66):0),-yaw,0,'YXZ');obj.shadow.position.y=.06-h}
-vehicles[0].visible=!r.wreck
-if(!r.wreck){
- dents(vehicles[0],r.damage)
- placeCar(vehicles[0],q,r.x,r.jump,angle+(r.drift||0))
+function placeCar(obj,b,a,yaw,braking){
+ obj.visible=!b.wreck
+ if(!obj.visible)return
+ dents(obj,b.damage||0)
+ brakeLights(obj,braking)
+ const spin=spinAngle(r,b),h=(b.jump||0)+bumpHeight(r,b)
+ obj.position.copy(pos(a,b.x,h+.06))
+ obj.rotation.set(a.slope+(b.pitch||0),-yaw-spin,b.bank||0,'YXZ')
+ obj.shadow.position.y=.06-h
 }
-r.bots.forEach((b,j)=>{vehicles[j+1].visible=!b.wreck&&b.d<laps*roadLength;if(!vehicles[j+1].visible)return;let a=sample(b.d);dents(vehicles[j+1],b.damage||0);placeCar(vehicles[j+1],a,b.x,0,a.ang)})
+placeCar(vehicles[0],r,q,angle+(r.drift||0),!!(keys.arrowdown||keys.s||r.t<r.brakeUntil))
+r.bots.forEach((b,j)=>{
+ if(b.finishedAt!=null){vehicles[j+1].visible=false;return}
+ const a=sample(b.d)
+ placeCar(vehicles[j+1],b,a,a.ang,!!b.braking||r.t<b.brakeUntil)
+})
 let yaw=q.ang+wrap(angle-q.ang)*.58,back=(W<250?10.4:7.65)+r.v*.009,focus=pos(q,r.x,r.jump*.48)
 cam.position.copy(focus).add(V(-Math.sin(yaw)*back,4.1-q.slope*back,Math.cos(yaw)*back))
 cam.lookAt(focus.add(V(Math.sin(yaw)*8,1.05+q.slope*8,-Math.cos(yaw)*8)))

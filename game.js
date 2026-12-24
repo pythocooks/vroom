@@ -32,6 +32,7 @@ function resume(){
 }
 function drive(){
  build()
+ if(race.finishedAt!=null)return startFinish()
  continueRace()
  save()
 }
@@ -59,17 +60,24 @@ if(r.wreck){
 }
 const previousSpeed=r.v
 let max=speeds[car]*(1-r.damage*.0012),v=r.v/max
-if(!manual)r.gear=Math.min(6,1+Math.floor(v*5.7))
+if(!manual){
+ // Leave a small gap between upshift and downshift speeds.
+ const gear=Math.min(6,1+Math.floor(v*5.7))
+ if(gear>r.gear||v*5.7<r.gear-1.11)r.gear=gear
+}
 let gas=autoGas||keys.arrowup||keys.w,brake=keys.arrowdown||keys.s
 // The old manual limiter could kick in below the automatic 5 → 6 shift.
 const limit=manual?Math.min(max,max*(r.gear/6+.035)):max
 const power=(6+car%2+(car>>1))*4*(1-v*.45)/Math.max(1,r.gear-v*6)
+if(isSpinning(r,r))gas=false
+if(r.t<r.brakeUntil)brake=true
 if(brake||!gas)r.v=Math.max(0,r.v-dt*(brake?85:12))
 else if(r.v>limit)r.v=Math.max(limit,r.v-20*dt)
 else r.v=Math.min(limit,r.v+dt*power)
 r.v=Math.min(max,r.v)
 let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.aKey))
 if(!steer&&steeringTouch)steer=steeringTouch.value
+if(isSpinning(r,r))steer=0
 let prev=Math.floor(r.d/roadLength)
 physics(r,dt,v,steer)
 // Measure after the speed cap and collisions. Smooth over limiter pulses.
@@ -82,7 +90,7 @@ recoverDrivers(r)
 if(r.wreck){r.d=Math.min(r.d,roadLength*laps-.01);return}
 if(r.d>=roadLength*laps){
  r.finishedAt=r.t-(r.d-roadLength*laps)/Math.max(1,r.v*.447)
- return finish()
+ return startFinish()
 }
 if(Math.floor(r.d/roadLength)>prev){
  r.split=r.t-r.lapStart;r.lapStart=r.t;r.damage=Math.max(0,r.damage-25);save()
@@ -115,6 +123,10 @@ function moveFocus(key){
 onkeydown=e=>{
  const key=e.key.toLowerCase()
  if(e.target.tagName==='INPUT')return
+ if(state==='finish'){
+  if(['enter','escape',' '].includes(key)&&!e.repeat){e.preventDefault();endFinish()}
+  return
+ }
  if(state==='race'){
   if(key.startsWith('arrow'))e.preventDefault()
   if(!e.repeat)press(key)
@@ -130,12 +142,13 @@ function size(){
  c.width=Math.round(W*scale);c.height=Math.round(H*scale)
  g.setTransform(c.width/W,0,0,c.height/H,0,0)
  if(state==='race'){clearTouches();resizeView();draw()}
+ if(state==='finish'){resizeView();drawFinish()}
 }
 onresize=size
 size()
 home()
 function loop(now){
- let dt=Math.min(.12,(now-last)/1000)
+ let dt=Math.max(0,Math.min(.12,(now-last)/1000))
  last=now
  if(state==='race'){
   while(dt>0&&state==='race'){update(Math.min(.016,dt));dt-=.016}
@@ -143,7 +156,7 @@ function loop(now){
    draw()
    if(now-lastSave>500){save();lastSave=now}
   }
- }
+ }else if(state==='finish')playFinish(dt)
  mix()
  requestAnimationFrame(loop)
 }

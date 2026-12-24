@@ -12,13 +12,14 @@ with sync_playwright() as p:
     page.goto(url)
     ev = page.evaluate
     page.get_by_text('Single race', exact=True).click()
-    page.wait_for_function('sounds.music?.src && sounds.motor && sounds.idle')
-    print('Music, idle and motor lengths', ev('[sounds.music,sounds.idle,sounds.motor].map(c=>c.buffer.duration)'))
+    page.wait_for_function('sounds.music?.src && sounds.motor')
+    print('Music and motor lengths', ev('[sounds.music,sounds.motor].map(c=>c.buffer.duration)'))
     assert ev('sounds.music.src.loop && sounds.music.buffer.duration>60')
     print(ev("""()=>{
       selectedRoute=3;car=7;start();mix()
       function check(v,m){if(!v)throw Error(m)}
-      check(sounds.idle.src.loop&&!sounds.motor.src,'idle')
+      const idle=sounds.motor.src
+      check(idle.loop&&sounds.motor.rate===.51,'idle')
       race.t=0;keys.arrowup=true;race.bots=[];obstacles=[]
       const drops=[]
       for(let i=0;i<500;i++){
@@ -31,7 +32,7 @@ with sync_playwright() as p:
       }
       check(drops.length===5&&race.v===speeds[7],'top speed '+race.v+' gear '+race.gear)
       mix()
-      check(sounds.motor.src.loop&&!sounds.idle.src,'motor')
+      check(sounds.motor.src===idle,'motor')
       const pitch=sounds.motor.rate,src=sounds.motor.src
       for(let i=0;i<100;i++){update(.016);mix();check(sounds.motor.rate===pitch&&src===sounds.motor.src,'false acceleration')}
       check(race.load<.001,'cruise')
@@ -44,7 +45,7 @@ with sync_playwright() as p:
       manual=true;race.gear=5;mix()
       check(sounds.motor.rate>brake,'manual downshift')
       manual=false;pauseRace();mix()
-      check(!sounds.motor.src&&!sounds.idle.src,'silence on pause')
+      check(!sounds.motor.src,'silence on pause')
       return {drops,pitch,brake}
     }"""),flush=True)
     # A partial race saved before the redesign should transfer exactly once.

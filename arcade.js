@@ -1,105 +1,114 @@
-// Decode the recorded clips once. Only music and steady engine samples loop.
+// A page has one transport. Menu transitions change the gain on the existing
+// music node, and never rewind or layer a second copy of the soundtrack.
 const sounds={}
-let ctx,skidding=false,lastSkid=-10
+const audioId=Date.now()+'-'+Math.random()
+let ctx,audioOwner=false,skidding=false,lastSkid=-10
 function unlock(){
+ if(document.hidden)return
  if(!ctx){
   ctx=new AudioContext()
-  for(let k of ['idle','motor','music','impact','skid','blast'])
-   fetch(k+'.mp3?v=7').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+  for(const k of ['motor','music','impact','skid','blast']){
+   const file=k+(k==='motor'?'.wav':'.mp3')
+   fetch(file+'?v=8').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
     .then(buffer=>sounds[k]={buffer}).catch(()=>{})
+  }
  }
- if(ctx.state==='suspended')ctx.resume()
+ if(!audioOwner){
+  localStorage.nycAudioOwner=audioId
+  audioOwner=true
+ }
+ if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume()
 }
-function sound(k,volume,rate=1){
- let clip=sounds[k]
- if(!clip)return
- if(!volume){
-  if(clip.src){clip.src.stop();clip.src=null}
-  return
- }
- if(!clip.src){
-  let src=clip.src=ctx.createBufferSource()
-  src.buffer=clip.buffer;src.loop=k==='motor'||k==='idle'||k==='music'
-  clip.gain=ctx.createGain()
-  clip.gain.gain.value=volume
-  src.playbackRate.value=rate
-  src.connect(clip.gain).connect(ctx.destination)
-  src.onended=()=>{if(clip.src===src)clip.src=null;src.disconnect()}
-  if(k==='skid')src.start(0,0,.36)
-  else src.start()
- }
- if(clip.src.loop){
-  // Smooth gear drops and changes in throttle without restarting the recording.
-  if(clip.level!==volume)clip.gain.gain.setTargetAtTime(volume,ctx.currentTime,.045)
-  if(clip.rate!==rate)clip.src.playbackRate.setTargetAtTime(rate,ctx.currentTime,.045)
-  clip.level=volume;clip.rate=rate
- }
+function stopClip(clip){
+ const src=clip?.src
+ if(!src)return
+ if(clip===sounds.music)clip.offset=(ctx.currentTime-clip.started)%clip.buffer.duration
+ clip.src=null
+ src.onended=null
+ src.disconnect()
+ clip.gain.disconnect()
+ src.stop()
 }
+function silence(){
+ audioOwner=false
+ for(const clip of Object.values(sounds))stopClip(clip)
+ skidding=false
+}
+// Hidden tabs may not receive another animation frame.
+addEventListener('pagehide',silence)
+addEventListener('storage',e=>{
+ if(e.key==='nycAudioOwner'&&localStorage.nycAudioOwner!==audioId)silence()
+})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)silence()
+ else if(ctx&&document.hasFocus())unlock()
+})
+addEventListener('pageshow',()=>{if(ctx&&document.hasFocus())unlock()})
 addEventListener('pointerdown',unlock,true)
 addEventListener('keydown',unlock,true)
+function sound(k,volume,rate=1){
+ const clip=sounds[k]
+ if(!clip)return
+ if(!volume||!audioOwner||document.hidden)return stopClip(clip)
+ if(!clip.src){
+  const src=clip.src=ctx.createBufferSource()
+  src.buffer=clip.buffer;src.loop=k==='motor'||k==='music'
+  const gain=clip.gain=ctx.createGain()
+  gain.gain.value=clip.level=volume
+  src.playbackRate.value=clip.rate=rate
+  src.connect(gain).connect(ctx.destination)
+  src.onended=()=>{if(clip.src===src)clip.src=null;src.disconnect();gain.disconnect()}
+  clip.started=ctx.currentTime-(clip.offset||0)
+  if(k==='skid')src.start(0,0,.36)
+  else src.start(0,clip.offset||0)
+ }
+ if(clip.src.loop){
+  if(Math.abs(clip.level-volume)>.0001){
+   clip.gain.gain.setTargetAtTime(volume,ctx.currentTime,.055)
+   clip.level=volume
+  }
+  if(clip.rate!==rate){
+   clip.src.playbackRate.setTargetAtTime(rate,ctx.currentTime,.042)
+   clip.rate=rate
+  }
+ }
+}
 function engineState(r,gas,braking){
- // Automatic upshifts occur at gear / 5.7 of the car's current speed cap.
- // In each gear the same road speed gives the same pitch, including on overrun.
+ // One gapless recording runs from idle to redline. Pitch follows wheel
+ // speed in the engaged gear. Throttle and acceleration only change load.
  const speed=Math.max(0,r.v)
  const rpm=Math.min(1,speed/speeds[r.car]*5.7/r.gear)
- const rolling=Math.min(1,speed/18)
- const load=gas&&!braking?.52+.48*(r.load||0):.16
+ const underPower=gas&&!braking&&r.t>=0
+ const load=underPower?Math.min(1,r.load||0):0
  return {
-  idle:.26*(1-rolling),
-  idleRate:.94+.38*rolling,
-  rate:.54+rpm*(1.08+.035*(r.car>>1)),
-  volume:(.1+load*.19)*rolling
+  rate:.51+rpm*(1.31+.055*(r.car>>1)),
+  volume:.085+.047*(1-rpm)+(underPower?.045:0)+.112*load
  }
 }
 function mix(){
- if(!ctx)return
- const active=state==='race'&&!document.hidden&&localStorage.Effects!=='off'
- sound('music',document.hidden||localStorage.Music==='off'?0:state==='race'?.2:.14)
+ if(!ctx||!audioOwner)return
+ const driving=state==='race'
+ const active=driving&&!document.hidden&&localStorage.Effects!=='off'
+ sound('music',localStorage.Music==='off'?0:driving?.2:.14)
  if(!active)sound('blast',0)
  if(active&&!race.wreck){
-  const engine=engineState(race,autoGas||keys.arrowup||keys.w,keys.arrowdown||keys.s)
-  sound('idle',engine.idle,engine.idleRate)
+  const brake=keys.arrowdown||keys.s||race.t<race.brakeUntil||isSpinning(race,race)
+  const engine=engineState(race,autoGas||keys.arrowup||keys.w,brake)
   sound('motor',engine.volume,engine.rate)
+ }else if(state==='finish'&&localStorage.Effects!=='off'){
+  const fade=Math.max(0,1-finishShot.t/shotDuration)
+  sound('motor',.03+fade*.08,engineState(race,false,false).rate*(.65+fade*.35))
+  sound('impact',0)
  }else{
-  sound('idle',0);sound('motor',0);sound('impact',0)
+  sound('motor',0);sound('impact',0)
  }
- const slip=!!(active&&!race.wreck&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw+(race.drift||0)-race.slide))>.24))
+ const slip=!!(active&&!race.wreck&&!race.jump&&(isSpinning(race,race)||
+  race.v>72&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw+(race.drift||0)-race.slide))>.24)))
  if(slip&&!skidding&&ctx.currentTime-lastSkid>1.3){
   sound('skid',.14);lastSkid=ctx.currentTime
  }
  if(!slip)sound('skid',0)
  skidding=slip
-}
-let obstacles=[]
-function hazards(){
- obstacles=[]
- for(const [station,lane,type] of districts[race.id%6].obstacles){
-  let d=roadLength*(race.id>=12?1-station/N:station/N)
-  let x=lane*direction(),q=sample(d),obj=new T.Group()
-  obj.position.copy(pos(q,x,.04));obj.rotation.set(q.slope,-q.ang,0,'YXZ')
-  scene.add(obj)
-  const part=(k,x,y,w,h,z)=>block(obj,k,x,y,0,w,h,z)
-  if(type==0){
-   part('#ff5622',0,.68,5,1.36,.8)
-   for(let u=-2;u<=2;u++)part(F,u,.69,.44,1.22,.84).rotation.z=-.36
-   for(let u of [-2,2])part(Y,u,1.55,.32,.38,.29)
-  }else if(type==1){
-   for(let u of [-1,1]){
-    part('#95512a',u,.94,1.9,1.88,1.9)
-    for(let a of [-1,1])part('#ecaf66',u,.94,.22,2.4,1.98).rotation.z=a*.78
-   }
-  }else if(type==2){
-   for(let u of [-1.5,0,1.5])for(let n=0;n<4;n++){
-    let tire=new T.Mesh(new T.CylinderGeometry(.73,.73,.42,12),mat(n==2?Y:'#161728'))
-    tire.position.set(u,.23+n*.46,0);obj.add(tire)
-   }
-  }else for(let u of [-1.6,0,1.6]){
-   part(D,u,.09,1,.18,1)
-   let cone=new T.Mesh(new T.ConeGeometry(.57,1.56,8),mat('#ff5612'))
-   cone.position.set(u,.87,0);obj.add(cone);part(F,u,.8,.59,.21,.59)
-  }
-  bake(obj);obstacles.push({obj,d,x,type})
- }
 }
 function gap(a,b){return a-b-roadLength*Math.round((a-b)/roadLength)}
 const recoverySeconds=3
@@ -144,7 +153,7 @@ function respawn(r,driver){
   if(obstacles.some(o=>o.hit==null&&gap(o.d,d)>-4&&gap(o.d,d)<speed*.65+5&&Math.abs(x-o.x)<3.8))return false
   return !running.some(other=>Math.abs(gap(other.d,d))<6&&Math.abs(other.x-x)<2.5)
  })??lane
- Object.assign(driver,{d,x,damage:0,safeUntil:r.t+.65})
+ Object.assign(driver,{d,x,damage:0,jump:0,vy:0,kick:0,pitch:0,bank:0,onRamp:false,spin:null,bumpAt:null,safeUntil:r.t+.65})
  delete driver.wreck
  if(driver!==r){driver.speed=Math.min(speed,max);return}
  r.v=Math.min(speed/.447,speeds[car])
@@ -172,30 +181,8 @@ function crash(r,power,solid=false){
  }
 }
 function traffic(r,dt){
- for(let o of obstacles){
-  let distance=gap(o.d,r.d)
-  if(o.hit!=null){
-   let t=r.t-o.hit
-   if(Math.abs(distance)>100){
-    o.hit=null;o.obj.visible=true
-    let q=sample(o.d);o.obj.position.copy(pos(q,o.x,.04));o.obj.rotation.set(q.slope,-q.ang,0,'YXZ')
-   }else if(t<.84){
-    let q=sample(o.d+t*8)
-    o.obj.position.copy(pos(q,o.x-o.side*t*12,.08+Math.max(0,6*t-10*t*t)))
-    o.obj.rotation.set(q.slope-t*3,-q.ang+t*4,t*o.side*6,'YXZ')
-   }else o.obj.visible=false
-   continue
-  }
-  const reach=[3.6,3.05,3.35,3.1][o.type]
-  if(!r.wreck&&!(r.t<r.safeUntil)&&Math.abs(distance)<3.15&&Math.abs(o.x-r.x)<reach&&r.jump<[1.6,1.9,1.85,1.45][o.type]){
-   o.hit=r.t;o.side=r.x>=o.x?1:-1
-   crash(r,[26,18,24,7][o.type],true)
-   r.v*=[.55,.72,.62,.88][o.type]
-   if(!r.wreck)r.kick=o.side*(o.type===3?4:11)
-  }
- }
- r.x=Math.max(-14.45,Math.min(14.45,r.x+(r.kick||0)*dt))
- r.kick=(r.kick||0)*Math.exp(-6*dt)
+ updateHazards(r)
+ if(!r.wreck)contacts(r,r,dt)
  for(let b of r.bots){
   if(b.wreck||b.d>=laps*roadLength)continue
   let turn=wrap(sample(b.d+38).ang-sample(b.d).ang)
@@ -205,11 +192,19 @@ function traffic(r,dt){
   let lane=(b.i-2)*3.65+Math.sin(b.d/97+b.i)*1.4+turn*2
   for(let o of obstacles){
    let ahead=gap(o.d,b.d)
-   if(ahead>-4&&ahead<60&&Math.abs(lane-o.x)<4)lane=o.x+(lane>o.x?4.4:-4.4)
+   if(o.hit!=null||!o.obj.visible||ahead<=-5||ahead>Math.max(56,(b.speed||0)*1.1))continue
+   const margin=obstacleWidths[o.type]+widths[modelOf(r,b)]*.5+.8
+   if(Math.abs(lane-o.x)<margin){
+    const side=b.x>o.x?1:-1
+    lane=o.x+margin*side
+    if(Math.abs(lane)>12)lane=o.x-margin*side
+   }
   }
   if(!r.wreck&&lead<0&&lead>-32&&Math.abs(lane-r.x)<2.65)lane=r.x+(r.x>0?-3.6:3.6)
+  if(isSpinning(r,b)){target*=.4;lane=b.x}
   b.x+=Math.max(-8*dt,Math.min(8*dt,Math.max(-12,Math.min(12,lane))-b.x))
   b.speed??=0
+  b.braking=target<b.speed-2
   b.speed+=Math.max(-16*dt,Math.min((10+b.i)*dt,target-b.speed))
   let prevLap=Math.floor(b.d/roadLength)
   b.d+=dt*b.speed
@@ -218,12 +213,10 @@ function traffic(r,dt){
    continue
   }
   if(Math.floor(b.d/roadLength)>prevLap)b.damage=Math.max(0,(b.damage||0)-25)
-  if(r.t<b.safeUntil)continue
-  if(r.t-(b.lastHit??-5)>.8&&obstacles.some(o=>o.obj.visible&&Math.abs(gap(o.d,b.d))<2.6&&Math.abs(o.x-b.x)<3)){
-   b.damage=Math.min(100,(b.damage||0)+9);b.speed*=.88;b.lastHit=r.t
-  }
-  if(b.damage>=100){explode(r,b);continue}
-  if(!r.wreck&&!(r.t<r.safeUntil)&&r.jump<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
+  rideRamp(r,b,dt,b.speed)
+  contacts(r,b,dt)
+  if(b.wreck||r.t<b.safeUntil)continue
+  if(!r.wreck&&!(r.t<r.safeUntil)&&Math.abs(r.jump-(b.jump||0))<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
    r.x=b.x+(r.x>b.x?2.3:-2.3);b.speed*=.82;b.damage=Math.min(100,(b.damage||0)+12);crash(r,9)
    if(b.damage>=100)explode(r,b)
   }
@@ -260,10 +253,12 @@ function dents(obj,damage){
 const paintMaterial=new T.MeshLambertMaterial({vertexColors:true})
 function bake(obj){
  let positions=[],normals=[],colors=[],indices=[]
+ obj.lamps=[];obj.lit=false
  for(let part of obj.children){
   if(part===obj.shadow)continue
   part.visible=false;part.updateMatrix()
   let geo=part.geometry,base=positions.length/3
+  if(part.tail)obj.lamps.push([base,geo.attributes.position.count,part.material.color])
   let m=new T.Matrix3().getNormalMatrix(part.matrix),v=V()
   let c=part.material.color.clone().add(part.material.emissive)
   for(let j=0;j<geo.attributes.position.count;j++){
@@ -281,6 +276,19 @@ function bake(obj){
  geometry.setIndex(indices)
  obj.batch?.geometry.dispose()
  obj.batch=new T.Mesh(geometry,paintMaterial);obj.add(obj.batch)
+}
+// The baked car keeps a single draw call. Only change its lamp vertices.
+function brakeLights(obj,on){
+ if(obj.lit===on)return
+ obj.lit=on
+ const rgb=obj.batch.geometry.attributes.color
+ for(const [first,count,off] of obj.lamps){
+  for(let i=first;i<first+count;i++){
+   if(on)rgb.setXYZ(i,3,.058,.026)
+   else rgb.setXYZ(i,off.r,off.g,off.b)
+  }
+ }
+ rgb.needsUpdate=true
 }
 // A pointer keeps its role until release. Crossing a pedal while steering
 // must not switch to manual throttle or take a hand off the wheel.
