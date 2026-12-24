@@ -37,9 +37,15 @@ function continueRace(){
  last=performance.now()
 }
 function save(){if(circuit)localStorage.nyc3Circuit=JSON.stringify(race)}
-function place(){return race.bots.filter(b=>b.d>race.d).length+1}
+function place(){return standings(race).indexOf(race)+1}
 function update(dt){
 let r=race;r.t+=dt;if(r.t<0)return
+if(r.damage>=100&&!r.wreck)explode(r,r)
+if(r.wreck){
+ traffic(r,dt)
+ recoverDrivers(r)
+ return
+}
 let max=speeds[car]*(1-r.damage*.0012),v=r.v/max
 if(!manual)r.gear=Math.min(6,1+Math.floor(v*5.7))
 let gas=autoGas||keys.arrowup||keys.w,brake=keys.arrowdown||keys.s
@@ -49,7 +55,12 @@ let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.aKe
 if(!steer&&steeringTouch)steer=steeringTouch.value
 let prev=Math.floor(r.d/roadLength)
 physics(r,dt,v,steer)
-if(r.d>=roadLength*laps)return finish()
+recoverDrivers(r)
+if(r.wreck){r.d=Math.min(r.d,roadLength*laps-.01);return}
+if(r.d>=roadLength*laps){
+ r.finishedAt=r.t-(r.d-roadLength*laps)/Math.max(1,r.v*.447)
+ return finish()
+}
 if(Math.floor(r.d/roadLength)>prev){
  r.split=r.t-r.lapStart;r.lapStart=r.t;r.damage=Math.max(0,r.damage-25);save()
 }}
@@ -58,7 +69,7 @@ function press(k){
  keys[k]=true
  if(k==='a'&&!manual)keys.aKey=true
  if(k==='escape'||k==='p')pauseRace()
- else if(manual)race.gear=Math.min(6,Math.max(1,race.gear+(k==='a'?1:k==='z'?-1:0)))
+ else if(manual&&!race.wreck)race.gear=Math.min(6,Math.max(1,race.gear+(k==='a'?1:k==='z'?-1:0)))
 }
 function moveFocus(key){
  const buttons=Array.from(ui.querySelectorAll('button'))

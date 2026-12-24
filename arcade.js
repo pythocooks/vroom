@@ -4,7 +4,7 @@ let ctx,skidding=false,lastSkid=-10
 function unlock(){
  if(!ctx){
   ctx=new AudioContext()
-  for(let k of ['motor','music','impact','skid'])
+  for(let k of ['motor','music','impact','skid','blast'])
    fetch(k+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
     .then(buffer=>sounds[k]={buffer}).catch(()=>{})
  }
@@ -34,9 +34,10 @@ function mix(){
  if(!ctx)return
  const active=state==='race'&&!document.hidden&&localStorage.Effects!=='off'
  sound('music',document.hidden||localStorage.Music==='off'?0:state==='race'?.2:.14)
- if(active)sound('motor',.16+race.v*.001,.66+Math.min(1.4,Math.max(0,race.v/speeds[car]*6-race.gear+1))*.8+race.gear*.06)
+ if(!active)sound('blast',0)
+ if(active&&!race.wreck)sound('motor',.16+race.v*.001,.66+Math.min(1.4,Math.max(0,race.v/speeds[car]*6-race.gear+1))*.8+race.gear*.06)
  else{sound('motor',0);sound('impact',0)}
- const slip=!!(active&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw-race.slide))>.24))
+ const slip=!!(active&&!race.wreck&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw-race.slide))>.24))
  if(slip&&!skidding&&ctx.currentTime-lastSkid>1.3){
   sound('skid',.14);lastSkid=ctx.currentTime
  }
@@ -76,9 +77,71 @@ function hazards(){
  }
 }
 function gap(a,b){return a-b-roadLength*Math.round((a-b)/roadLength)}
+const recoverySeconds=3
+function standings(r){
+ return [r,...r.bots].sort((a,b)=>{
+  if(a.finishedAt!=null||b.finishedAt!=null)
+   return (a.finishedAt??Infinity)-(b.finishedAt??Infinity)
+  return Number(!!a.wreck)-Number(!!b.wreck)||b.d-a.d
+ })
+}
+function explode(r,driver){
+ if(driver.wreck||driver.finishedAt!=null)return
+ const rank=standings(r).indexOf(driver)+1
+ driver.wreck={rank,at:r.t}
+ driver.damage=100
+ if(driver===r){
+  r.v=0
+  r.kick=0
+  r.onRamp=false
+  r.impactAt=null
+ }else driver.speed=0
+ if(localStorage.Effects!=='off'&&(driver===r||Math.abs(gap(driver.d,r.d))<45)){
+  sound('blast',0)
+  sound('blast',driver===r?.67:.24)
+ }
+}
+function respawn(r,driver){
+ // Resolve the saved place against the live order, not the old car's identity.
+ const running=standings(r).filter(other=>!other.wreck)
+ const target=running[Math.min(driver.wreck.rank,running.length)-1]
+ const max=speeds[car]*.447
+ const speed=target ? (target===r?r.v*.447:target.speed) : max*.6
+ const oldLap=Math.floor(driver.d/roadLength)
+ const finishLine=roadLength*laps
+ const d=target?Math.max(0,Math.min(finishLine,target.d)-Math.max(5,speed*.5)):driver.d
+ const lane=target?target.x:0
+ // Avoid dropping into another car, a ramp or a barricade.
+ const station=d/roadLength*N
+ const ramp=Math.floor((station+6)/90)*90+45
+ const options=[lane,0,-4,4,-8,8,-11,11].sort((a,b)=>Math.abs(a-lane)-Math.abs(b-lane))
+ const x=options.find(x=>{
+  if(station>ramp-5&&station<ramp+4&&Math.abs(x-rampX(ramp))<4.6)return false
+  if(obstacles.some(o=>o.hit==null&&gap(o.d,d)>-4&&gap(o.d,d)<speed*.65+5&&Math.abs(x-o.x)<3.8))return false
+  return !running.some(other=>Math.abs(gap(other.d,d))<6&&Math.abs(other.x-x)<2.5)
+ })??lane
+ Object.assign(driver,{d,x,damage:0,safeUntil:r.t+.65})
+ delete driver.wreck
+ if(driver!==r){driver.speed=Math.min(speed,max);return}
+ r.v=Math.min(speed/.447,speeds[car])
+ r.gear=Math.min(6,1+Math.floor(r.v/speeds[car]*5.7))
+ r.slide=r.yaw=sample(d).ang
+ r.jump=r.vy=r.kick=0
+ r.onRamp=false
+ r.split=0
+ if(oldLap!==Math.floor(d/roadLength))r.lapStart=r.t
+}
+function recoverDrivers(r){
+ for(const driver of [r,...r.bots]){
+  if(driver.damage>=100&&!driver.wreck)explode(r,driver)
+  if(driver.wreck&&r.t-driver.wreck.at>=recoverySeconds-1e-8)respawn(r,driver)
+ }
+}
 function crash(r,power,solid=false){
+ if(r.wreck||r.t<r.safeUntil)return
  if(!solid&&(r.t-r.hitAt<.46||r.v<5))return
  r.hitAt=r.t;r.damage=Math.min(100,r.damage+Math.ceil(power*(.3+r.v/170)))
+ if(r.damage===100)return explode(r,r)
  r.v*=1-power*.012
  if(localStorage.Effects!='off'){
   sound('impact',0);sound('impact',.24+power*.018)
@@ -100,18 +163,18 @@ function traffic(r,dt){
    continue
   }
   const reach=[3.6,3.05,3.35,3.1][o.type]
-  if(Math.abs(distance)<3.15&&Math.abs(o.x-r.x)<reach&&r.jump<[1.6,1.9,1.85,1.45][o.type]){
+  if(!r.wreck&&!(r.t<r.safeUntil)&&Math.abs(distance)<3.15&&Math.abs(o.x-r.x)<reach&&r.jump<[1.6,1.9,1.85,1.45][o.type]){
    o.hit=r.t;o.side=r.x>=o.x?1:-1
    crash(r,[26,18,24,7][o.type],true)
    r.v*=[.55,.72,.62,.88][o.type]
-   r.kick=o.side*(o.type===3?4:11)
+   if(!r.wreck)r.kick=o.side*(o.type===3?4:11)
    r.impact=['BARRIER','CRATES','TIRES','CONES'][o.type];r.impactAt=r.t
   }
  }
  r.x=Math.max(-14.45,Math.min(14.45,r.x+(r.kick||0)*dt))
  r.kick=(r.kick||0)*Math.exp(-6*dt)
  for(let b of r.bots){
-  if(b.d>=laps*roadLength)continue
+  if(b.wreck||b.d>=laps*roadLength)continue
   let turn=wrap(sample(b.d+38).ang-sample(b.d).ang)
   let lead=b.d-r.d
   let pace=.91+.024*((b.i+race.id)%5)+Math.max(-.105,Math.min(.085,-lead/1400))
@@ -121,18 +184,25 @@ function traffic(r,dt){
    let ahead=gap(o.d,b.d)
    if(ahead>-4&&ahead<60&&Math.abs(lane-o.x)<4)lane=o.x+(lane>o.x?4.4:-4.4)
   }
-  if(lead<0&&lead>-32&&Math.abs(lane-r.x)<2.65)lane=r.x+(r.x>0?-3.6:3.6)
+  if(!r.wreck&&lead<0&&lead>-32&&Math.abs(lane-r.x)<2.65)lane=r.x+(r.x>0?-3.6:3.6)
   b.x+=Math.max(-8*dt,Math.min(8*dt,Math.max(-12,Math.min(12,lane))-b.x))
   b.speed??=0
   b.speed+=Math.max(-16*dt,Math.min((10+b.i)*dt,target-b.speed))
   let prevLap=Math.floor(b.d/roadLength)
   b.d+=dt*b.speed
+  if(b.d>=laps*roadLength){
+   b.finishedAt=r.t-(b.d-laps*roadLength)/Math.max(1,b.speed)
+   continue
+  }
   if(Math.floor(b.d/roadLength)>prevLap)b.damage=Math.max(0,(b.damage||0)-25)
+  if(r.t<b.safeUntil)continue
   if(r.t-(b.lastHit??-5)>.8&&obstacles.some(o=>o.obj.visible&&Math.abs(gap(o.d,b.d))<2.6&&Math.abs(o.x-b.x)<3)){
    b.damage=Math.min(100,(b.damage||0)+9);b.speed*=.88;b.lastHit=r.t
   }
-  if(r.jump<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
+  if(b.damage>=100){explode(r,b);continue}
+  if(!r.wreck&&!(r.t<r.safeUntil)&&r.jump<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
    r.x=b.x+(r.x>b.x?2.3:-2.3);b.speed*=.82;b.damage=Math.min(100,(b.damage||0)+12);crash(r,9)
+   if(b.damage>=100)explode(r,b)
   }
  }
 }
@@ -225,7 +295,7 @@ function finger(id,k,ended=false){
 }
 
 function beginSteering(pad,e){
- const radius=Math.max(44,Math.min(76,Math.min(innerWidth,innerHeight)*.145))
+ const radius=Math.max(36,Math.min(64,Math.min(innerWidth,innerHeight)*(car>=6?.105:.13)))
  const guide=element('div','',element('span'))
  guide.id='steerGuide'
  guide.setAttribute('aria-hidden','true')

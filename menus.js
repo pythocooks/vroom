@@ -129,7 +129,7 @@ function tracks(){
     garage()
   },'tile')
   tile.dataset.route=route
-  tile.append(element('span','caption',name),element('span','number','0'+(i+1)))
+  tile.append(element('span','caption',name),element('span','number',miles(lapLength(route))+' / lap'))
   const best=times(route)[0]
   if(best)tile.append(element('span','best',time(best[0])))
   grid.append(tile)
@@ -138,7 +138,7 @@ function tracks(){
  focusButton(grid.children[selectedRoute%6])
 }
 function garage(){
- const box=panel('Garage',garageBack,'garage')
+ const box=panel('Garage',garageBack,'garage',miles(lapLength(selectedRoute)*laps)+' total')
  const route=element('div','routeLine',element('strong','',trackName(selectedRoute)),element('span','',variantName(selectedRoute)+' · 3 laps'))
  const grid=element('div','cars')
  const stats=element('div','stats')
@@ -204,7 +204,7 @@ function controls(){
    text(touchDevice?'Drag left or right on the road to steer. Drag farther for a tighter turn. Lift to straighten, or use the arrows.':'With auto gas on, hold the down arrow to brake.'),
    text(touchDevice?'Hold Brake to slow down. Touch Gas to take over, then hold to accelerate or release to coast. Tap Auto gas to switch it back on.':'↑ Gas   /   ↓ Brake   /   ← → Steer   /   Esc Pause'),
    text(touchDevice?'Manual transmission uses + to shift up and − to shift down.':'Manual transmission uses A to shift up and Z to shift down.'),
-   text('Hit striped ramps for jumps. Impacts slow you down. Each new lap repairs 25% damage.'),
+   text('Yellow chevrons mark jumps. Each lap repairs 25% damage. At 100% damage, you explode and return after 3 seconds.'),
    text('Times and circuit progress save on this browser.'))
 }
 function board(){
@@ -234,7 +234,7 @@ function pauseRace(){
  const box=panel('Paused',null,'paused')
  const play=primary('Resume »',continueRace)
  backAction=continueRace
- box.append(note(routeLabel(race.id)),text('Lap '+Math.min(laps,Math.floor(race.d/roadLength)+1)+' / 3  ·  '+time(Math.max(0,race.t))),
+ box.append(note(routeLabel(race.id)),text('Lap '+Math.min(laps,Math.floor(race.d/roadLength)+1)+' / 3 · '+miles(laps*roadLength-race.d)+' left · '+time(Math.max(0,race.t))),
     play,row(button('Restart race',()=>start(race.points,race.stand)),button(circuit?'Save & exit':'Change track',circuit?home:singleRace)),
     soundButtons(),throttleButton())
  if(!circuit)box.append(button('Main menu',home))
@@ -269,7 +269,7 @@ function results(){
  box.append(note(routeLabel(r.id)))
  if(circuit){
   r.points+=score[p-1]
-  ;[...r.bots,{d:r.d,i:5}].sort((a,b)=>b.d-a.d).forEach((b,i)=>{if(b.i<5)r.stand[b.i]+=score[i]})
+  standings(r).forEach((b,i)=>{if(b!==r)r.stand[b.i]+=score[i]})
   box.append(text('Race '+(r.id+1)+' / 24  ·  '+r.points+' pts  ·  Rank #'+(1+r.stand.filter(v=>v>r.points).length)))
   if(r.id<23){
    selectedRoute=r.id+1

@@ -29,6 +29,8 @@ with sync_playwright() as p:
     def assert_race(index):
         assert evaluate('[state,selectedRoute,race.id]') == ['race', index, index]
         assert evaluate('renderer.info.render.calls') > 0
+        assert evaluate("Math.abs(roadLength-lapLength(race.id))<.01")
+        assert evaluate("scene.getObjectByName('Launch ramps').material.map.isTexture")
 
     def finish():
         evaluate('race.d=roadLength*3-.001;race.v=85;race.t=205;update(.01)')
