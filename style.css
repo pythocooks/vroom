@@ -186,7 +186,7 @@ input{display:block;width:100%;margin:8px 0 18px;padding:12px;font-size:18px;use
  .stats{font-size:11px}
  .routeLine{padding:5px 9px}
 }
-#touch{inset:0;bottom:0;justify-content:space-between;align-items:flex-end;pointer-events:none;padding:0 3vw max(4vh,env(safe-area-inset-bottom))}
+#touch{inset:0;bottom:0;justify-content:space-between;align-items:flex-end;pointer-events:auto;padding:0 3vw max(4vh,env(safe-area-inset-bottom))}
 #touch .pad{display:flex;gap:6px;pointer-events:auto;touch-action:none}
 #touch button{width:clamp(61px,12vw,112px);height:clamp(68px,18vh,105px);font:bold clamp(15px,2.3vw,25px) Arial;border:2px solid #ffffffab;background:#13142dc9;border-radius:18px;opacity:1;padding:0;color:white;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 #touch button.held{background:#ffcf41;color:#121126;transform:translateY(3px)}
@@ -220,4 +220,30 @@ body{overscroll-behavior:none;-webkit-user-select:none}
  .paused .eyebrow,.paused p{font-size:11px;align-self:center}
  .paused button{min-height:37px;padding:5px}
  .paused>button:last-child:nth-child(7){grid-column:1/-1}
+}
+#touch{overflow:hidden;-webkit-touch-callout:none}
+.driveMode{
+ align-self:flex-end;display:flex;align-items:center;flex-direction:column;
+ gap:5px;margin:0 3px;pointer-events:none;min-width:0
+}
+#touch .autoGas{
+ pointer-events:auto;width:100%;max-width:124px;height:auto;min-height:46px;
+ padding:6px 10px;border-radius:12px;border-width:1px;
+ font:800 clamp(11px,1.5vw,14px)/1.18 Arial,sans-serif;letter-spacing:.025em
+}
+#touch .autoGas[aria-pressed=true]{background:#ffcf41;border-color:#ffeb94;color:var(--ink)}
+.steerHint{
+ font:800 clamp(10px,1.45vw,14px)/1.1 Arial,sans-serif;
+ text-shadow:0 1px 4px #000;text-align:center;white-space:nowrap;
+ animation:fadeHint 3.4s forwards
+}
+@keyframes fadeHint{0%,84%{opacity:1}100%{opacity:0}}
+#steerGuide{
+ position:absolute;transform:translate(-50%,-50%);height:10px;
+ pointer-events:none;border:1px solid #ffffffa0;border-radius:6px;
+ background:linear-gradient(90deg,#11112999 49%,white 49% 51%,#11112999 51%)
+}
+#steerGuide span{
+ display:block;position:absolute;left:50%;margin:-5px 0 0 -9px;width:18px;height:18px;
+ border-radius:50%;background:var(--gold);border:2px solid var(--ink)
 }

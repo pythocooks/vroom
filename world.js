@@ -136,7 +136,9 @@ function physics(r,dt,v,steer){
 let q=sample(r.d),speed=r.v*.447,air=r.jump>.01
 r.yaw??=q.ang;r.vy??=0;r.slide??=q.ang
 let delta=wrap(r.yaw-q.ang)
-r.yaw+=dt*(steer*(1.78-car*.045)*Math.min(1,speed/10)/(1+v*.6)*(air?.24:1)-delta*(steer?.5:4.2))
+// Blend out self-centering gradually as a steering drag moves off center.
+const centering=4.2-3.7*Math.abs(steer)
+r.yaw+=dt*(steer*(1.78-car*.045)*Math.min(1,speed/10)/(1+v*.6)*(air?.24:1)-delta*centering)
 r.slide+=wrap(r.yaw-r.slide)*dt*(air?1:9-car*.48)
 let heading=wrap(r.slide-q.ang)
 

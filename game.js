@@ -46,6 +46,7 @@ let gas=autoGas||keys.arrowup||keys.w,brake=keys.arrowdown||keys.s
 r.v=Math.max(0,r.v+dt*(brake?-85:gas?(v>r.gear/6+.035?-20:(6+car%2+(car>>1))*4*(1-v*.45)/Math.max(1,r.gear-v*6)):-12))
 r.v=Math.min(max,r.v)
 let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.aKey))
+if(!steer&&steeringTouch)steer=steeringTouch.value
 let prev=Math.floor(r.d/roadLength)
 physics(r,dt,v,steer)
 if(r.d>=roadLength*laps)return finish()
@@ -94,7 +95,7 @@ function size(){
  const scale=Math.min(3,Math.max(1,innerHeight/320))
  c.width=Math.round(W*scale);c.height=Math.round(H*scale)
  g.setTransform(c.width/W,0,0,c.height/H,0,0)
- if(state==='race'){resizeView();draw()}
+ if(state==='race'){clearTouches();resizeView();draw()}
 }
 onresize=size
 size()

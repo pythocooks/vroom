@@ -9,7 +9,7 @@ const paints=['Red','Orange','Cyan','Violet','Pearl','Lime']
 const laps=3,score=[10,7,5,3,2,1]
 const touchDevice=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
 let selectedRoute=0,car=0,paint=0,manual=false,circuit=false,legacy=false
-let autoGas=localStorage.nycAutoGas==='on'
+let autoGas=localStorage.nycAutoGas==null ? touchDevice : localStorage.nycAutoGas==='on'
 let state,race,keys={},backAction,garageBack
 const trackName=route=>names[route%6]
 const variantName=route=>variants[Math.floor(route/6)]
@@ -183,24 +183,26 @@ function soundButtons(){
   return b
  }))
 }
+function setAutoGas(enabled){
+ if(autoGas===enabled)return
+ autoGas=enabled
+ localStorage.nycAutoGas=enabled?'on':'off'
+ ui.querySelectorAll('.autoGas').forEach(showThrottle)
+}
+function showThrottle(b){
+ b.textContent='Auto gas '+(autoGas?'on':'off')
+ b.setAttribute('aria-pressed',String(autoGas))
+}
 function throttleButton(){
- const b=button('',()=>{
-  autoGas=!autoGas
-  localStorage.nycAutoGas=autoGas?'on':'off'
-  update()
- })
- function update(){
-  b.textContent='Auto gas '+(autoGas?'on':'off')
-  b.setAttribute('aria-pressed',String(autoGas))
- }
- update()
+ const b=button('',()=>setAutoGas(!autoGas),'autoGas')
+ showThrottle(b)
  return b
 }
 function controls(){
  const box=panel('Controls & sound',home)
  box.append(soundButtons(),throttleButton(),
-   text('With auto gas on, accelerate hands-free and hold Brake to slow down.'),
-   text(touchDevice?'Hold Gas or use auto gas. Slide off an arrow to stop steering. Tap II to pause.':'↑ Gas   /   ↓ Brake   /   ← → Steer   /   Esc Pause'),
+   text(touchDevice?'Drag left or right on the road to steer. Drag farther for a tighter turn. Lift to straighten, or use the arrows.':'With auto gas on, hold the down arrow to brake.'),
+   text(touchDevice?'Hold Brake to slow down. Touch Gas to take over, then hold to accelerate or release to coast. Tap Auto gas to switch it back on.':'↑ Gas   /   ↓ Brake   /   ← → Steer   /   Esc Pause'),
    text(touchDevice?'Manual transmission uses + to shift up and − to shift down.':'Manual transmission uses A to shift up and Z to shift down.'),
    text('Hit striped ramps for jumps. Impacts slow you down. Each new lap repairs 25% damage.'),
    text('Times and circuit progress save on this browser.'))

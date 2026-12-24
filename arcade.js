@@ -189,12 +189,24 @@ function bake(obj){
  obj.batch?.geometry.dispose()
  obj.batch=new T.Mesh(geometry,paintMaterial);obj.add(obj.batch)
 }
-// Each finger owns one key. Moving into the gap releases it immediately.
+// A pointer keeps its role until release. Crossing a pedal while steering
+// must not switch to manual throttle or take a hand off the wheel.
 const fingers=new Map()
+let steeringTouch=null
+
 function clearTouches(){
  for(let k of fingers.values())if(k)keys[k]=false
  fingers.clear()
+ steeringTouch=null
  document.querySelectorAll('#touch .held').forEach(b=>b.classList.remove('held'))
+ document.getElementById('steerGuide')?.remove()
+}
+function releaseTouch(id){
+ if(steeringTouch?.id===id){
+  steeringTouch.guide.remove()
+  steeringTouch=null
+ }
+ if(fingers.has(id))finger(id,null,true)
 }
 function finger(id,k,ended=false){
  let old=fingers.get(id)
@@ -206,34 +218,62 @@ function finger(id,k,ended=false){
   document.querySelector('#touch [data-key="'+old+'"]')?.classList.remove('held')
  }
  if(k){
+  if(k==='arrowup')setAutoGas(false)
   press(k)
   document.querySelector('#touch [data-key="'+k+'"]')?.classList.add('held')
  }
 }
+
+function beginSteering(pad,e){
+ const radius=Math.max(44,Math.min(76,Math.min(innerWidth,innerHeight)*.145))
+ const guide=element('div','',element('span'))
+ guide.id='steerGuide'
+ guide.setAttribute('aria-hidden','true')
+ guide.style.width=radius*2+'px'
+ guide.style.left=e.clientX+'px'
+ guide.style.top=(e.clientY<68?e.clientY+48:e.clientY-48)+'px'
+ pad.append(guide)
+ steeringTouch={id:e.pointerId,origin:e.clientX,value:0,radius,guide}
+}
+function moveSteering(e){
+ const drag=steeringTouch
+ const dx=e.clientX-drag.origin
+ // Ignore small movements when touching down. Full lock takes about a thumb width.
+ const distance=Math.max(0,Math.abs(dx)-6)
+ drag.value=Math.sign(dx)*Math.min(1,distance/(drag.radius-6))
+ drag.guide.firstChild.style.transform='translateX('+drag.value*drag.radius+'px)'
+}
+
 function touchControls(){
  clearTouches()
- let pad=document.createElement('div')
+ const pad=element('div')
  pad.id='touch'
  function pair(a,b,extra=''){
   return '<div class="pad '+extra+'">'+[a,b].map(([k,t])=>'<button data-key="'+k+'">'+t+'</button>').join('')+'</div>'
  }
- pad.innerHTML=pair(['arrowleft','Left'],['arrowright','Right'])+pair(['arrowdown','Brake'],['arrowup',autoGas?'Auto':'Gas'])+(manual?pair(['z','−'],['a','+'],'shift'):'')
+ pad.innerHTML=pair(['arrowleft','Left'],['arrowright','Right'])+pair(['arrowdown','Brake'],['arrowup','Gas'])+(manual?pair(['z','−'],['a','+'],'shift'):'')
+ const middle=element('div','driveMode',throttleButton())
+ if(race.t<0)middle.prepend(element('span','steerHint','Drag to steer'))
+ pad.firstChild.after(middle)
  ui.append(pad)
  pad.oncontextmenu=e=>e.preventDefault()
  pad.onpointerdown=e=>{
-  if(!e.target.dataset.key)return
+  const k=e.target.dataset.key
+  if(!k&&(e.target.closest('button')||steeringTouch))return
   e.preventDefault()
   pad.setPointerCapture(e.pointerId)
-  finger(e.pointerId,e.target.dataset.key)
+  if(k)finger(e.pointerId,k)
+  else beginSteering(pad,e)
  }
  pad.onpointermove=e=>{
+  if(!e.buttons)return releaseTouch(e.pointerId)
+  if(steeringTouch?.id===e.pointerId)return moveSteering(e)
   if(!fingers.has(e.pointerId))return
-  if(!e.buttons)return finger(e.pointerId,null,true)
-  let b=document.elementFromPoint(e.clientX,e.clientY)
+  const b=document.elementFromPoint(e.clientX,e.clientY)
   finger(e.pointerId,b?.dataset.key||null)
  }
- pad.onlostpointercapture=e=>{if(e.target===pad)finger(e.pointerId,null,true)}
+ pad.onlostpointercapture=e=>{if(e.target===pad)releaseTouch(e.pointerId)}
 }
-for(let name of ['pointerup','pointercancel'])window.addEventListener(name,e=>finger(e.pointerId,null,true),true)
+for(let name of ['pointerup','pointercancel'])window.addEventListener(name,e=>releaseTouch(e.pointerId),true)
 window.addEventListener('blur',clearTouches)
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouches();pauseRace()}})
