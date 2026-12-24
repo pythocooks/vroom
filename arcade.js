@@ -237,27 +237,19 @@ function partsOf(obj){
 function dents(obj,damage){
  if(obj.wear===damage)return
  obj.wear=damage
- for(let o of partsOf(obj)){
-  o.rest??=o.position.clone();o.tilt??=o.rotation.z
-  let p=o.rest,f=damage/100
-  o.position.copy(p)
-  if(Math.abs(p.z)>1.62&&p.y>.24){
-   o.position.z*=1-f*(p.x>0?.13:.066)
-   o.position.y-=f*(.12+p.x*.135);o.rotation.z=o.tilt-f*.18
-  }
-  if(o.geometry===cube&&o.scale.z>3){
-   o.geometry=cube.clone();o.original=o.geometry.attributes.position.array.slice()
-  }
-  if(o.original){
-   let v=o.geometry.attributes.position
-   for(let j=0;j<v.count;j++){
-    let [x,y,z]=o.original.slice(j*3,j*3+3)
-    v.setXYZ(j,x*(1-f*(z>0?.16:.09)),y-f*x*.21,z*(1-f*(x>0?.22:.06)))
-   }
-   v.needsUpdate=true;o.geometry.computeVertexNormals()
-  }
+ if(!obj.batch)bake(obj)
+ const geo=obj.batch.geometry,v=geo.attributes.position
+ if(!damage&&!obj.shell)return
+ // Deform the assembled body in car space so the trim follows the panels.
+ obj.shell??=v.array.slice()
+ const f=damage/100
+ for(let j=0;j<v.count;j++){
+  const x=obj.shell[3*j],y=obj.shell[3*j+1],z=obj.shell[3*j+2]
+  const crush=Math.min(1,Math.max(0,(Math.abs(z)-1.38)/.79))*f
+  v.setXYZ(j,x*(1-crush*.085),y-crush*(.115+.142*x),z*(1-crush*(x>0?.203:.086)))
  }
- bake(obj)
+ v.needsUpdate=true
+ geo.computeVertexNormals()
 }
 // Flatten rigid components in local coordinates, rebuilding only on damage.
 const paintMaterial=new T.MeshLambertMaterial({vertexColors:true})

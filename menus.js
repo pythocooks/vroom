@@ -167,7 +167,7 @@ function tracks(){
  names.forEach((name,i)=>{
   const route=6*Math.floor(selectedRoute/6)+i
   const img=element('img')
-  img.src='route'+i+'.jpg?v=8'
+  img.src='route'+i+'.jpg?v=11'
   img.alt=''
   const tile=button(element('span','preview',img,routePreview(route)),()=>{
     selectedRoute=route
@@ -188,14 +188,15 @@ function garage(){
  const route=element('div','routeLine',element('strong','',trackName(selectedRoute)),element('span','',variantName(selectedRoute)+' · 3 laps'))
  const grid=element('div','cars')
  const stats=element('div','stats')
- const swatches=element('div','swatches')
+ const swatches=paintOptions(i=>{paint=i;show()})
+ const inspect=button('3D view',showroom,'inspect')
  const gears=row()
  function show(){
-  grid.style.setProperty('--atlas','url(cars'+paint+'.webp)')
+  grid.style.setProperty('--atlas','url(cars'+paint+'.webp?v=11)')
   for(const [group,index] of [[grid,car],[swatches,paint],[gears,+manual]]){
    Array.from(group.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
   }
-  stats.replaceChildren(element('strong','',speeds[car]+' mph'),element('span','','Accel '+(6+car%2+(car>>1))),element('span','','Grip '+handling[car].rating))
+  showStats(stats,car,inspect)
  }
  cars.forEach((name,i)=>{
    const art=element('span','model')
@@ -204,12 +205,6 @@ function garage(){
    const card=option(art,i===car,()=>{car=i;show()},'car')
    card.append(label)
    grid.append(card)
- })
- colors.forEach((color,i)=>{
-  const b=option('',i===paint,()=>{paint=i;show()},'paint')
-  b.style.setProperty('--paint',color)
-  b.setAttribute('aria-label',paints[i]+' paint')
-  swatches.append(b)
  })
  gears.append(option('Automatic',!manual,()=>{manual=false;show()}),option('Manual',manual,()=>{manual=true;show()}))
  const launch=primary('Start race »',()=>start())
