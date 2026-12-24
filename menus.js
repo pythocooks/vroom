@@ -4,6 +4,17 @@ const variants=['Standard','Mirror','Reverse','Mirror + Rev']
 const cars=['Comet','Pico','Falcon','Viper GT','Specter','Blaze','Cyclone','Apex X']
 const classes=['Beginner','Intermediate','Expert','Extreme']
 const speeds=[128,134,145,151,164,171,182,194]
+// Ordered as in the garage. Higher grip means faster lateral recovery.
+const handling=[
+ {rating:10,grip:44,assist:.82,center:12,turn:1.66,limit:.235,slip:0},
+ {rating:9, grip:38,assist:.78,center:11,turn:1.68,limit:.24, slip:0},
+ {rating:8, grip:23,assist:.63,center:9, turn:1.72,limit:.245,slip:.025},
+ {rating:7, grip:20,assist:.59,center:8.7,turn:1.74,limit:.25,slip:.035},
+ {rating:6, grip:15,assist:.48,center:8,turn:1.79,limit:.255,slip:.075},
+ {rating:5, grip:12,assist:.44,center:7.4,turn:1.84,limit:.26,slip:.095},
+ {rating:4, grip:8.3,assist:.35,center:6.2,turn:1.98,limit:.27,slip:.18},
+ {rating:3, grip:7,assist:.32,center:6,turn:2.04,limit:.28,slip:.22}
+]
 const colors=['#ff293f','#ffac14','#26dce9','#9363ff','#e6eef6','#8bec36']
 const paints=['Red','Orange','Cyan','Violet','Pearl','Lime']
 const laps=3,score=[10,7,5,3,2,1]
@@ -149,7 +160,7 @@ function garage(){
   for(const [group,index] of [[grid,car],[swatches,paint],[gears,+manual]]){
    Array.from(group.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
   }
-  stats.replaceChildren(element('strong','',speeds[car]+' mph'),element('span','','Accel '+(6+car%2+(car>>1))),element('span','','Grip '+(10-car)))
+  stats.replaceChildren(element('strong','',speeds[car]+' mph'),element('span','','Accel '+(6+car%2+(car>>1))),element('span','','Grip '+handling[car].rating))
  }
  cars.forEach((name,i)=>{
    const art=element('span','model')

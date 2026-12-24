@@ -37,7 +37,7 @@ function mix(){
  if(!active)sound('blast',0)
  if(active&&!race.wreck)sound('motor',.16+race.v*.001,.66+Math.min(1.4,Math.max(0,race.v/speeds[car]*6-race.gear+1))*.8+race.gear*.06)
  else{sound('motor',0);sound('impact',0)}
- const slip=!!(active&&!race.wreck&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw-race.slide))>.24))
+ const slip=!!(active&&!race.wreck&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw+(race.drift||0)-race.slide))>.24))
  if(slip&&!skidding&&ctx.currentTime-lastSkid>1.3){
   sound('skid',.14);lastSkid=ctx.currentTime
  }
@@ -94,7 +94,6 @@ function explode(r,driver){
   r.v=0
   r.kick=0
   r.onRamp=false
-  r.impactAt=null
  }else driver.speed=0
  if(localStorage.Effects!=='off'&&(driver===r||Math.abs(gap(driver.d,r.d))<45)){
   sound('blast',0)
@@ -126,7 +125,7 @@ function respawn(r,driver){
  r.v=Math.min(speed/.447,speeds[car])
  r.gear=Math.min(6,1+Math.floor(r.v/speeds[car]*5.7))
  r.slide=r.yaw=sample(d).ang
- r.jump=r.vy=r.kick=0
+ r.jump=r.vy=r.kick=r.drift=0
  r.onRamp=false
  r.split=0
  if(oldLap!==Math.floor(d/roadLength))r.lapStart=r.t
@@ -168,7 +167,6 @@ function traffic(r,dt){
    crash(r,[26,18,24,7][o.type],true)
    r.v*=[.55,.72,.62,.88][o.type]
    if(!r.wreck)r.kick=o.side*(o.type===3?4:11)
-   r.impact=['BARRIER','CRATES','TIRES','CONES'][o.type];r.impactAt=r.t
   }
  }
  r.x=Math.max(-14.45,Math.min(14.45,r.x+(r.kick||0)*dt))

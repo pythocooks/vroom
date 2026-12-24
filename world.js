@@ -195,23 +195,30 @@ function physics(r,dt,v,steer){
 let q=sample(r.d),speed=r.v*.447,air=r.jump>.01
 r.yaw??=q.ang;r.vy??=0;r.slide??=q.ang
 let delta=wrap(r.yaw-q.ang)
-// Keep a small amount of cornering slip, with quicker turn-in and recovery
-// for touch steering and cars that cover more road per frame.
-const extreme=car>=6,touch=touchDevice && !!steeringTouch
-const assist=air?0:extreme?.30:touch?.19:0
-const bend=assist*wrap(sample(r.d+speed*dt).ang-q.ang)
-const centering=(extreme?6.2:touch?5.2:4.2)*(1-.88*Math.abs(steer))
-const rate=(extreme?1.88:1.78-car*.045)*Math.min(1,speed/10)/(1+v*.6)
+// Steering angle and tire traction are separate. The front wheels respond
+// promptly, while the velocity heading catches up more slowly on loose tires.
+const tires=handling[car]
+const load=Math.min(1,Math.max(0,(v-.28)/.62))
+const demand=Math.abs(steer),touch=touchDevice&&!!steeringTouch
+const curveTurn=wrap(sample(r.d+speed*dt).ang-q.ang)
+const assist=air?0:tires.assist+(touch?.035:0)
+const bend=curveTurn*assist
+const centering=tires.center*(1-.88*demand)
+const rate=tires.turn*Math.min(1,speed/10)/(1+v*.6)
 const aim=delta+dt*(steer*rate*(air?.24:1)-delta*centering)
-const limit=extreme?.275:touch?.38:1.15
-r.yaw=q.ang+Math.max(-limit,Math.min(limit,aim))+bend
-const grip=air?1:extreme?13:touch?11:9-car*.48
-r.slide+=bend+wrap(r.yaw-r.slide-bend)*Math.min(1,dt*grip)
+r.yaw=q.ang+Math.max(-tires.limit,Math.min(tires.limit,aim))+bend
+const braking=keys.arrowdown||keys.s
+const grip=air?1:tires.grip+(1-load)*10
+r.slide+=bend+wrap(r.yaw-r.slide-bend)*(1-Math.exp(-dt*grip))
+// Carry momentum through a turn, then let the rear settle as steering unwinds.
+const tail=air?0:tires.slip*load*steer*demand*(braking?1.15:1)
+r.drift??=0
+r.drift+=(tail-r.drift)*(1-Math.exp(-dt*grip))
 let heading=wrap(r.slide-q.ang)
 
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
-if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;crash(r,15)}
+if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;r.drift=0;crash(r,15)}
 let n=r.d/roadLength*N,j=Math.floor(n/90)*90+45
 let ramp=n>=j&&n<j+4&&Math.abs(r.x-rampX(j))<rampHalfWidth
 if(ramp&&!air&&n-j<.6)r.onRamp=true
@@ -291,7 +298,7 @@ obj.position.copy(pos(a,x,h+.06));obj.rotation.set(a.slope+(h?Math.atan(r.vy/66)
 vehicles[0].visible=!r.wreck
 if(!r.wreck){
  dents(vehicles[0],r.damage)
- placeCar(vehicles[0],q,r.x,r.jump,angle)
+ placeCar(vehicles[0],q,r.x,r.jump,angle+(r.drift||0))
 }
 r.bots.forEach((b,j)=>{vehicles[j+1].visible=!b.wreck&&b.d<laps*roadLength;if(!vehicles[j+1].visible)return;let a=sample(b.d);dents(vehicles[j+1],b.damage||0);placeCar(vehicles[j+1],a,b.x,0,a.ang)})
 let yaw=q.ang+wrap(angle-q.ang)*.58,back=(W<250?10.4:7.65)+r.v*.009,focus=pos(q,r.x,r.jump*.48)
@@ -328,7 +335,6 @@ R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
 if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
 g.restore()}
-if(!r.wreck&&r.t-r.impactAt<.8)hud(r.impact+' HIT',W/2-30,H*.4,9,Y)
 g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=narrow?.043:.077;g.scale(scale,scale);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke()
 for(let b of r.bots){
  const {p}=path[Math.floor(b.d/roadLength*N)%N]
