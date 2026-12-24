@@ -100,7 +100,7 @@ with sync_playwright() as p:
     tap('Resume circuit')
     tap('Resume »')
     assert_race(1)
-    assert evaluate('race.d>roadLength && race.damage===14 && race.police && vehicles.every(o=>o.beacons)')
+    assert evaluate('race.d>roadLength && race.damage===14 && race.police && vehicles[0].beacons && vehicles.slice(1).every(o=>!o.beacons)')
     assert evaluate('circuit && saved().layoutVersion===7')
     evaluate('race.d=roadLength+222')
     pause()

@@ -29,6 +29,11 @@ const designs=[
 ]
 const widths=designs.map(d=>d.w),lengths=designs.map(d=>d.l)
 function modelOf(r,b){return b===r?r.car:(r.car+b.i+1)%8}
+// Positive steering points right in road space. Cars face local -Z.
+function steerWheels(obj,input){
+ const angle=-.51*Math.max(-1,Math.min(1,input))
+ for(const wheel of obj.frontWheels)wheel.rotation.y=angle
+}
 function vehicle(i,paint,patrol=false){
  if(patrol)paint=patrolBlue
  const spec=designs[i],{hull,glass,roof}=spec,w=spec.w/2,z=spec.l/2
@@ -46,6 +51,7 @@ function vehicle(i,paint,patrol=false){
   return [t,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]
  }
  // Merge flat panels by tint before the final vehicle bake.
+ obj.frontWheels=[]
  const panels=new Map()
  function face(k,points,out){
   if(!panels.has(k))panels.set(k,[])
@@ -152,6 +158,7 @@ function vehicle(i,paint,patrol=false){
    const d=end*z*.624,R=i===1?.38:i>=4?.351:.348
    const x=s*w
    disc('#090b16',x*.885,R,d,R+.045,.278)
+   const tireStart=obj.children.length
    disc('#141623',s*(w-.105),R,d,R,.34)
    const rim=i>=4?.261:.239
    disc(i>5?steel:metal,x+s*.069,R,d,rim+.015,.018)
@@ -165,6 +172,19 @@ function vehicle(i,paint,patrol=false){
    }
    disc(steel,x+s*.105,R,d,.073,.024,'x',10)
    disc(i>=4?amber:metal,x+s*.12,R,d,.036,.012,'x',8)
+   if(end<0){
+    // Leave the wheel arch on the body. Pivot the whole tire and rim at the hub.
+    const wheel=new T.Group()
+    wheel.position.set(s*(w-.105),R,d)
+    for(const part of obj.children.slice(tireStart)){
+     part.position.sub(wheel.position)
+     wheel.add(part)
+    }
+    bake(wheel)
+    wheel.fixture=true
+    obj.frontWheels.push(wheel)
+    obj.add(wheel)
+   }
   }
  }
  const lamp=(x,y,width,height,angle=0,depth=.046)=>{

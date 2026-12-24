@@ -182,6 +182,10 @@ function crash(r,power,solid=false){
   sound('impact',0);sound('impact',.24+power*.018)
  }
 }
+function trackSteering(driver,target,dt){
+ const current=driver.steering||0
+ driver.steering=current+(Math.max(-1,Math.min(1,target))-current)*(1-Math.exp(-18*dt))
+}
 function traffic(r,dt){
  updateHazards(r)
  if(!r.wreck)contacts(r,r,dt)
@@ -207,7 +211,9 @@ function traffic(r,dt){
   b.speed??=0
   // Steering needs forward motion, so cars pull off the grid before changing lanes.
   const sway=Math.min(8,b.speed*.25)*dt
-  b.x+=Math.max(-sway,Math.min(sway,Math.max(-12,Math.min(12,lane))-b.x))
+  const change=Math.max(-12,Math.min(12,lane))-b.x
+  trackSteering(b,isSpinning(r,b)?0:turn*.65+Math.max(-.65,Math.min(.65,change*.32)),dt)
+  b.x+=Math.max(-sway,Math.min(sway,change))
   b.braking=target<b.speed-2
   b.speed+=Math.max(-16*dt,Math.min((10+b.i)*dt,target-b.speed))
   let prevLap=Math.floor(b.d/roadLength)

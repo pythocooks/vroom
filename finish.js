@@ -47,6 +47,8 @@ function drawFinish(){
  function coast(driver,obj,point,lane){
   obj.visible=true
   dents(obj,driver.damage||0)
+  const curve=wrap(sample(d+12).ang-q.ang)
+  steerWheels(obj,(driver.steering||0)*(1-slide)+curve*slide)
   brakeLights(obj,false)
   flashLightbar(obj,race.t+t)
   obj.shadow.position.y=.06

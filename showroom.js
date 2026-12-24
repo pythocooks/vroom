@@ -10,7 +10,7 @@ function showStats(node,index,inspect){
 }
 function policeButton(refresh){
  const b=option('Police',police,()=>{police=!police;refresh()},'policeSwitch')
- b.title='Switch all cars to police colors and flashing roof lights'
+ b.title='Switch your car to police colors and flashing roof lights'
  return b
 }
 function paintOptions(select){

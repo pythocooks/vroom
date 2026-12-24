@@ -166,7 +166,7 @@ function tracks(){
  names.forEach((name,i)=>{
   const route=6*Math.floor(selectedRoute/6)+i
   const img=element('img')
-  img.src='route'+i+'.jpg?v=12'
+  img.src='route'+i+'.jpg?v=13'
   img.alt=''
   const tile=button(element('span','preview',img,routePreview(route)),()=>{
     selectedRoute=route
@@ -192,7 +192,7 @@ function garage(){
  const toggle=policeButton(show)
  function show(){
   grid.classList.toggle('patrol',police)
-  grid.style.setProperty('--atlas','url(cars'+(police?'Police':paint)+'.webp?v=12)')
+  grid.style.setProperty('--atlas','url(cars'+(police?'Police':paint)+'.webp?v=13)')
   toggle.setAttribute('aria-pressed',String(police))
   for(const [group,index] of [[grid,car],[swatches,police?-1:paint]]){
    Array.from(group.children).forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))

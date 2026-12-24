@@ -37,12 +37,27 @@ with sync_playwright() as p:
     tap('Police')
     tap('Start race »')
     assert page.locator('#touch button').count() == 3
-    assert ev('race.police && vehicles.every(v=>v.beacons && v.decals)')
+    assert ev('race.police && vehicles[0].beacons && vehicles[0].decals && vehicles.slice(1).every(v=>!v.beacons && !v.decals)')
     ev("""()=>{
+      race.t=1
+      for(const input of [-1,1,0]){
+        keys={arrowleft:input<0,arrowright:input>0}
+        for(let j=0;j<24;j++)update(.016)
+        draw()
+        if(!vehicles[0].frontWheels.every(w=>Math.abs(w.rotation.y+.51*input)<.04))
+          throw Error('wheel direction or centering')
+        if(!vehicles.slice(1).some(v=>v.frontWheels[0].rotation.y))
+          throw Error('rival steering')
+      }
       for(let i=0;i<8;i++){
         const v=vehicle(i,colors[6],true)
         function check(condition,msg){if(!condition)throw Error(cars[i]+': '+msg)}
         dents(v,0)
+        check(v.frontWheels.length===2,'front axle')
+        for(const input of [-1,1,0]){
+          steerWheels(v,input)
+          check(v.frontWheels.every(w=>w.batch && w.rotation.y===-.51*input),'wheel turn')
+        }
         check(v.lightRanges.length===2 && v.beacons.length===2,'roof bar')
         const rgb=v.batch.geometry.attributes.color
         const red=v.lightRanges[0][0],blue=v.lightRanges[1][0]

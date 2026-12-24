@@ -109,7 +109,7 @@ function flashLightbar(obj,seconds){
  if(!obj.beacons)return
  // One alternating pair at a time. Ease the contrast for reduced motion.
  const soft=softLights.matches
- const side=Math.floor((seconds+(obj.flashOffset||0))*(soft?1.25:2.5))%2===0?-1:1
+ const side=Math.floor(seconds*(soft?1.25:2.5))%2===0?-1:1
  if(side===obj.flashSide)return
  obj.flashSide=side
  const rgb=obj.batch.geometry.attributes.color

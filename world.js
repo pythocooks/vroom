@@ -24,9 +24,7 @@ else buildCourse()
 debris=null
 movers=new T.Group();scene.add(movers)
 vehicles=[race,...race.bots].map((driver,index)=>
- vehicle(modelOf(race,driver),colors[(race.paint+index)%colors.length],race.police))
-// Stagger light changes so the field doesn't flash or update its meshes in unison.
-if(race.police)vehicles.forEach((obj,i)=>obj.flashOffset=i*.137)
+ vehicle(modelOf(race,driver),colors[(race.paint+index)%colors.length],index===0&&race.police))
 movers.add(...vehicles)
 hazards()
 }
@@ -125,6 +123,8 @@ const demand=Math.abs(steer),touch=touchDevice&&!!steeringTouch
 const curveTurn=wrap(sample(r.d+speed*dt).ang-q.ang)
 const assist=air?0:tires.assist+(touch?.035:0)
 const bend=curveTurn*assist
+const wheelTarget=steer+(air?0:wrap(sample(r.d+12).ang-q.ang)*assist*1.6)
+trackSteering(r,wheelTarget,dt)
 const centering=tires.center*(1-.88*demand)
 const rate=tires.turn*Math.min(1,speed/10)/(1+v*.6)
 const aim=delta+dt*(steer*rate*(air?.24:1)-delta*centering)
@@ -244,6 +244,7 @@ function placeCar(obj,b,a,yaw,braking){
  obj.visible=!b.wreck
  if(!obj.visible)return
  dents(obj,b.damage||0)
+ steerWheels(obj,b.steering||0)
  brakeLights(obj,braking)
  flashLightbar(obj,r.t)
  const spin=spinAngle(r,b),h=(b.jump||0)+bumpHeight(r,b)
