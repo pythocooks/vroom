@@ -1,11 +1,11 @@
-// Decode the recorded clips once. Only music and engine can loop.
+// Decode the recorded clips once. Only music and steady engine samples loop.
 const sounds={}
 let ctx,skidding=false,lastSkid=-10
 function unlock(){
  if(!ctx){
   ctx=new AudioContext()
-  for(let k of ['motor','music','impact','skid','blast'])
-   fetch(k+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+  for(let k of ['idle','motor','music','impact','skid','blast'])
+   fetch(k+'.mp3?v=7').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
     .then(buffer=>sounds[k]={buffer}).catch(()=>{})
  }
  if(ctx.state==='suspended')ctx.resume()
@@ -19,24 +19,50 @@ function sound(k,volume,rate=1){
  }
  if(!clip.src){
   let src=clip.src=ctx.createBufferSource()
-  src.buffer=clip.buffer;src.loop=k==='motor'||k==='music'
-  clip.gain=ctx.createGain();src.connect(clip.gain).connect(ctx.destination)
+  src.buffer=clip.buffer;src.loop=k==='motor'||k==='idle'||k==='music'
+  clip.gain=ctx.createGain()
+  clip.gain.gain.value=volume
+  src.playbackRate.value=rate
+  src.connect(clip.gain).connect(ctx.destination)
   src.onended=()=>{if(clip.src===src)clip.src=null;src.disconnect()}
   if(k==='skid')src.start(0,0,.36)
   else src.start()
  }
- clip.gain.gain.value=volume
- clip.src.playbackRate.value=rate
+ if(clip.src.loop){
+  // Smooth gear drops and changes in throttle without restarting the recording.
+  if(clip.level!==volume)clip.gain.gain.setTargetAtTime(volume,ctx.currentTime,.045)
+  if(clip.rate!==rate)clip.src.playbackRate.setTargetAtTime(rate,ctx.currentTime,.045)
+  clip.level=volume;clip.rate=rate
+ }
 }
 addEventListener('pointerdown',unlock,true)
 addEventListener('keydown',unlock,true)
+function engineState(r,gas,braking){
+ // Automatic upshifts occur at gear / 5.7 of the car's current speed cap.
+ // In each gear the same road speed gives the same pitch, including on overrun.
+ const speed=Math.max(0,r.v)
+ const rpm=Math.min(1,speed/speeds[r.car]*5.7/r.gear)
+ const rolling=Math.min(1,speed/18)
+ const load=gas&&!braking?.52+.48*(r.load||0):.16
+ return {
+  idle:.26*(1-rolling),
+  idleRate:.94+.38*rolling,
+  rate:.54+rpm*(1.08+.035*(r.car>>1)),
+  volume:(.1+load*.19)*rolling
+ }
+}
 function mix(){
  if(!ctx)return
  const active=state==='race'&&!document.hidden&&localStorage.Effects!=='off'
  sound('music',document.hidden||localStorage.Music==='off'?0:state==='race'?.2:.14)
  if(!active)sound('blast',0)
- if(active&&!race.wreck)sound('motor',.16+race.v*.001,.66+Math.min(1.4,Math.max(0,race.v/speeds[car]*6-race.gear+1))*.8+race.gear*.06)
- else{sound('motor',0);sound('impact',0)}
+ if(active&&!race.wreck){
+  const engine=engineState(race,autoGas||keys.arrowup||keys.w,keys.arrowdown||keys.s)
+  sound('idle',engine.idle,engine.idleRate)
+  sound('motor',engine.volume,engine.rate)
+ }else{
+  sound('idle',0);sound('motor',0);sound('impact',0)
+ }
  const slip=!!(active&&!race.wreck&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw+(race.drift||0)-race.slide))>.24))
  if(slip&&!skidding&&ctx.currentTime-lastSkid>1.3){
   sound('skid',.14);lastSkid=ctx.currentTime
@@ -47,10 +73,9 @@ function mix(){
 let obstacles=[]
 function hazards(){
  obstacles=[]
- for(let j=0;j<16;j++){
-  let type=(j+race.id%6)%4,station=20+45*j
+ for(const [station,lane,type] of districts[race.id%6].obstacles){
   let d=roadLength*(race.id>=12?1-station/N:station/N)
-  let x=((j*7+race.id%6*3)%5-2)*4*direction(),q=sample(d),obj=new T.Group()
+  let x=lane*direction(),q=sample(d),obj=new T.Group()
   obj.position.copy(pos(q,x,.04));obj.rotation.set(q.slope,-q.ang,0,'YXZ')
   scene.add(obj)
   const part=(k,x,y,w,h,z)=>block(obj,k,x,y,0,w,h,z)
@@ -112,10 +137,10 @@ function respawn(r,driver){
  const lane=target?target.x:0
  // Avoid dropping into another car, a ramp or a barricade.
  const station=d/roadLength*N
- const ramp=Math.floor((station+6)/90)*90+45
+ const ramp=nearbyLaunch(station,5)
  const options=[lane,0,-4,4,-8,8,-11,11].sort((a,b)=>Math.abs(a-lane)-Math.abs(b-lane))
  const x=options.find(x=>{
-  if(station>ramp-5&&station<ramp+4&&Math.abs(x-rampX(ramp))<4.6)return false
+  if(ramp&&Math.abs(x-ramp.x)<4.6)return false
   if(obstacles.some(o=>o.hit==null&&gap(o.d,d)>-4&&gap(o.d,d)<speed*.65+5&&Math.abs(x-o.x)<3.8))return false
   return !running.some(other=>Math.abs(gap(other.d,d))<6&&Math.abs(other.x-x)<2.5)
  })??lane

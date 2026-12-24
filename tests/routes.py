@@ -101,5 +101,10 @@ with sync_playwright() as p:
     tap('Resume »')
     assert_race(1)
     assert evaluate('race.d>roadLength && race.damage===14')
+    assert evaluate('circuit && saved().layoutVersion===7')
+    evaluate('race.d=roadLength+222')
+    pause()
+    tap('Save & exit')
+    assert evaluate('saved().d>=roadLength+222')
     assert not errors, errors
     print('Passed all 24 routes, retry, leaderboard, circuit and reload:', url)

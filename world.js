@@ -62,75 +62,26 @@ function lapLength(route){
  const i=route%6
  return courseLengths[i]??=courseCurve(i).getLength()
 }
-function courseCurve(route){
-const i=route%6
-let pts=[],reverse=route>=12?-1:1,mirror=Math.floor(route/6)%2?-1:1
-for(let j=0;j<120;j++){
-let a=j*Math.PI/60*reverse,r=1+.19*Math.sin((3+i%3)*a+i)+.085*Math.cos((6+i%4)*a)
-pts.push(V(mirror*370*r*Math.cos(a),15*Math.sin(3*a)+6*Math.sin((7+i)*a),-r*(300+i*20)*Math.sin(a)))}
-let curve=new T.CatmullRomCurve3(pts,true);curve.arcLengthDivisions=3000;
-return curve
-}
 function build(){
-if(scene){scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
+if(scene){scene.background?.dispose?.();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
 debris=null
 scene=new T.Scene();lights(scene)
 let i=race.id%6,skyColor=['#ffa887','#86d6fc','#633d86','#ffd6ad','#1d2e59','#ff9979'][i]
-scene.background=new T.Color(skyColor);scene.fog=new T.FogExp2(skyColor,.0036)
+scene.background=skyline(i,skyColor);scene.fog=new T.FogExp2(skyColor,.0032)
 const curve=courseCurve(race.id)
 roadLength=curve.getLength()
 path=Array.from({length:N},(_,j)=>{let p=curve.getPointAt(j/N),v=curve.getTangentAt(j/N);return {p,ang:Math.atan2(v.x,-v.z),slope:Math.asin(v.y)}})
+mapExtent=mapBounds(path.map(q=>q.p));setLaunches()
 meshData=[];let dummy=new T.Object3D()
 function box(q,x,y,w,h,d,k,tilt=0,roll=0){
 dummy.position.copy(pos(q,x,y));dummy.rotation.set(tilt,-q.ang,roll,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();meshData.push([dummy.matrix.clone(),new T.Color(k)])}
 let vertices=[],shades=[]
-if(i==5){
-let a=path[65]
-for(let j=0;j<48;j++){
-let angle=j*Math.PI/24,x=-62+35*Math.sin(angle),y=44+35*Math.cos(angle)
-box(a,x,y,5,.9,1,F,0,-angle)
-if(j%4==0){box(a,x,y,4,4,3,j%8?Y:'#ff2856');box(a,(x-62)/2,(y+44)/2,.5,35,.5,D,0,-angle)}}
-box(a,-62,21,4,48,3,D)}
-if(i==3)for(let j=0;j<N;j+=4)box(path[j],42,-.12,50,.2,32,'#389ec7')
-
 function strip(a,b,l,r,y,k,y2=y){
 let v=[pos(a,l,y),pos(a,r,y),pos(b,r,y2),pos(b,l,y2)],col=new T.Color(k)
 for(let j of [0,1,2,0,2,3]){vertices.push(...v[j].toArray());shades.push(...col.toArray())}}
 seed=i+1
-for(let j=0;j<N;j++){
-let a=path[j],b=path[(j+1)%N],step=roadLength/N
-strip(a,b,-13,13,0,j%4<2?'#484b59':'#4a4d5b')
-strip(a,b,-80,80,-.15,['#434459','#548947','#61597a','#657d99','#37334d','#c58972'][i])
-for(let side of [-1,1]){
-let x=side*13
-strip(a,b,x,x+side*3,.015,'#9995a0')
-strip(a,b,x,x+side*.55,.035,j%2?'#ff543a':F)
-strip(a,b,x*.94,x*.94+.14,.03,F)
-if(j%4<2)strip(a,b,x*.33,x*.33+.19,.035,F)
-box(a,side*16,.43,.48,.9,step*1.22,j%6<3?'#e3ded4':'#30374a',a.slope)
-if(j%6==0){
-box(a,side*14,4,.15,8,.15,D);box(a,side*13,8,2.2,.18,.36,F)
-let turn=wrap(path[(j+8)%N].ang-a.ang)
-if(turn*side<-.13){
-box(a,side*15,2.7,3.4,3.4,.24,Y)
-for(let z of [-1,1])box(a,side*15,2.7+z*.53,1.8,.47,.31,D,0,side*z*.73)}
-}
-if(i==0&&j<100){
-if(j%20==0){box(a,side*17,14,3,34,4,'#954740');box(a,0,26,36,3,3,'#ad5243')}
-let h=8+19*Math.pow(j%20/10-1,2)
-box(a,side*16.8,h/2,.16,h,.16,D);box(a,side*16.8,h,.5,.5,Math.hypot(step,(j%20-10)*.38)*1.21,'#ac4439',Math.atan((j%20-10)*.38/step))}
-else if(i==1||i==5&&side<0){
-if(j%2==0){let x=side*(20+12*rnd());box(a,x,3,1,7,1,'#653738');box(a,x,7,5,6,5,i==1?'#36844b':'#d95836');box(a,x,10,3,3,3,i==1?'#77b642':'#ff9738')}}
-else if(j%5==0&&!(i==3&&side==1)){
-let h=12+rnd()*60,x=side*(29+rnd()*6),k=['#614757','#7b6671','#525875','#8c8286','#434460'][Math.floor(rnd()*5)]
-box(a,x,h/2-5,20,h+10,18,k);box(a,x,h+1,12,3,10,k)
-for(let l=3;l<h;l+=4)box(a,x-side*10,l,.22,1.65,15,rnd()<.25?'#ffd889':'#273654')
-if(i==2||i==4){box(a,x-side*10,10,3,12,13,rnd()<.5?'#fb2685':'#16d3f7');for(let l of [-1,1])box(a,x-side*10,10+l*2,3.4,1.2,9,F,0,l*.5)}
-}}
-if(j==0){for(let x=-13;x<13;x++)strip(a,b,x,x+1,.055,x%2?D:F)
-for(let x of [-14,14])box(a,x,5,1,10,1,D);box(a,0,10,29,3,1,D);for(let x=-14;x<14;x++)for(let y=0;y<2;y++)box(a,x,9.5+y,1,1,1.1,(x+y)%2?F:D)}
-}
-for(let j=0;j<250;j++){let a=rnd()*6.28,h=40+rnd()*175;box({p:V(650*Math.cos(a),0,650*Math.sin(a)),ang:a},0,h/2-30,29,h,33,'#554669')}
+decorate(i,box,strip)
+for(let j=0;j<250;j++){let a=rnd()*6.28,h=40+rnd()*175;box({p:V(850*Math.cos(a),0,850*Math.sin(a)),ang:a},0,h/2-30,29,h,33,'#554669')}
 let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new T.Float32BufferAttribute(shades,3));scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 for(let start=0;start<meshData.length;start+=240){
 let group=meshData.slice(start,start+240),batch=new T.InstancedMesh(cube,mat('#ffffff'),group.length)
@@ -142,7 +93,7 @@ addRamps();hazards()
 function resizeView(){
 renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
-function rampX(j){return (Math.floor(j/90)%2?6:-6)*direction()}
+
 // One continuous UV surface per ramp, shared across all tracks and variants.
 let launchMaterial
 function rampMaterial(){
@@ -171,8 +122,7 @@ function rampMaterial(){
 const rampHalfWidth=3.4,rampRise=.75
 function addRamps(){
  const points=[],uv=[],indices=[]
- for(let j=45;j<N;j+=90){
-  const x=rampX(j)
+ for(const {j,x} of launches){
   for(let n=0;n<=4;n++){
    const a=path[j+n],base=points.length/3
    for(const side of [-1,1]){
@@ -219,16 +169,16 @@ let heading=wrap(r.slide-q.ang)
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
 if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;r.drift=0;crash(r,15)}
-let n=r.d/roadLength*N,j=Math.floor(n/90)*90+45
-let ramp=n>=j&&n<j+4&&Math.abs(r.x-rampX(j))<rampHalfWidth
-if(ramp&&!air&&n-j<.6)r.onRamp=true
+const n=r.d/roadLength*N%N,launch=nearbyLaunch(n)
+const ramp=launch&&Math.abs(r.x-launch.x)<rampHalfWidth
+if(ramp&&!air&&n-launch.j<.6)r.onRamp=true
 // The jump is measured above the local road so downhill sections cannot prolong flight.
 if(r.onRamp&&ramp){
- r.jump=(n-j)*rampRise;r.vy=0
+ r.jump=(n-launch.j)*rampRise;r.vy=0
 }else{
  if(r.onRamp){
   r.onRamp=false
-  r.vy=n>=j+4?Math.min(5.6,speed*.085):0
+  r.vy=!launch?Math.min(5.6,speed*.085):0
  }
  if(r.jump>0||r.vy>0){
   r.vy-=34*dt;r.jump=Math.max(0,r.jump+r.vy*dt)
@@ -335,13 +285,14 @@ R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
 if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
 g.restore()}
-g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=narrow?.043:.077;g.scale(scale,scale);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke()
+g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=(narrow?41:78)/mapExtent.size
+g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke()
 for(let b of r.bots){
  const {p}=path[Math.floor(b.d/roadLength*N)%N]
  g.fillStyle='#a086ff'
- g.beginPath();g.arc(p.x,p.z,38,0,7);g.fill()
+ g.beginPath();g.arc(p.x,p.z,mapExtent.size*.04,0,7);g.fill()
 }
-g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,64,0,7);g.fill();g.restore()
+g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,mapExtent.size*.065,0,7);g.fill();g.restore()
 g.save()
 const mapX=narrow?31:57,mapY=narrow?99:touch?159:H-14
 g.textAlign='center'

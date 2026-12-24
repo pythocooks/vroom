@@ -20,7 +20,7 @@ with sync_playwright() as p:
     print(ev("""()=>{
       function check(ok,msg){if(!ok)throw Error(msg)}
       const ramps=scene.getObjectByName('Launch ramps')
-      check(ramps.material.map&&ramps.geometry.index.count===8*4*6,'ramp geometry')
+      check(ramps.material.map&&ramps.geometry.index.count===launches.length*4*6&&launches.length>0,'ramp geometry')
       check(Math.abs(roadLength-lapLength(1))<.01,'course length')
       const original=obstacles
       obstacles=[]

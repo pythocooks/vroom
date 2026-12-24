@@ -19,14 +19,15 @@ const colors=['#ff293f','#ffac14','#26dce9','#9363ff','#e6eef6','#8bec36']
 const paints=['Red','Orange','Cyan','Violet','Pearl','Lime']
 const laps=3,score=[10,7,5,3,2,1]
 const touchDevice=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
-let selectedRoute=0,car=0,paint=0,manual=false,circuit=false,legacy=false
+let selectedRoute=0,car=0,paint=0,manual=false,circuit=false,legacy=0
 let autoGas=localStorage.nycAutoGas==null ? touchDevice : localStorage.nycAutoGas==='on'
 let state,race,keys={},backAction,garageBack
 const trackName=route=>names[route%6]
 const variantName=route=>variants[Math.floor(route/6)]
 const routeLabel=route=>trackName(route)+' · '+variantName(route)
 const saved=()=>JSON.parse(localStorage.nyc3Circuit||'null')
-const times=(route,archive=false)=>JSON.parse(localStorage[(archive?'nyc':'nyc3lap-')+route]||'[]')
+const timeKeys=['nyc7lap-','nyc3lap-','nyc']
+const times=(route,archive=0)=>JSON.parse(localStorage[timeKeys[archive]+route]||'[]')
 function time(t){
  const ticks=Math.round(t*100)
  return Math.floor(ticks/6000)+':'+(Math.floor(ticks/100)%60).toString().padStart(2,'0')+'.'+String(ticks%100).padStart(2,'0')
@@ -81,7 +82,7 @@ function home(){
  const nav=element('nav','',
    button('Single race',singleRace),
    button(saved()?'Resume circuit':'Circuit',cityCircuit),
-   button('Leaderboard',()=>{legacy=false;board()}),
+   button('Leaderboard',()=>{legacy=0;board()}),
    button('Controls & sound',controls))
  nav.addEventListener('pointermove',e=>{
    if(e.pointerType==='mouse'&&e.target.tagName==='BUTTON')focusButton(e.target)
@@ -126,21 +127,48 @@ function variantsBar(refresh){
      focusButton(ui.querySelectorAll('.variants button')[n])
    })))
 }
+// Preview the actual line and direction of the selected variant.
+function routePreview(route){
+ const curve=courseCurve(route)
+ const line=Array.from({length:180},(_,i)=>curve.getPointAt(i/180))
+ const bounds=mapBounds(line)
+ const map=element('canvas','mini')
+ map.width=map.height=144
+ map.setAttribute('aria-hidden','true')
+ const ctx=map.getContext('2d')
+ ctx.translate(72,72)
+ ctx.scale(103/bounds.size,103/bounds.size)
+ ctx.translate(-bounds.x,-bounds.z)
+ ctx.beginPath()
+ for(const p of line)ctx.lineTo(p.x,p.z)
+ ctx.closePath()
+ ctx.strokeStyle=F;ctx.lineWidth=bounds.size*.056
+ ctx.stroke()
+ const tip=line[0]
+ ctx.translate(tip.x,tip.z)
+ ctx.rotate(route>=12?Math.PI:0)
+ ctx.scale(bounds.size*.1,bounds.size*.1)
+ ctx.beginPath()
+ ctx.moveTo(0,-1.55);ctx.lineTo(1.02,1);ctx.lineTo(-1.02,1);ctx.closePath()
+ ctx.strokeStyle=D;ctx.lineWidth=.34;ctx.stroke()
+ ctx.fillStyle=Y;ctx.fill()
+ return map
+}
 function tracks(){
  const box=panel('Single race',home,'routes','3 laps')
  const grid=element('div','courses')
  names.forEach((name,i)=>{
   const route=6*Math.floor(selectedRoute/6)+i
   const img=element('img')
-  img.src='route'+i+'.jpg'
+  img.src='route'+i+'.jpg?v=7'
   img.alt=''
-  const tile=button(img,()=>{
+  const tile=button(element('span','preview',img,routePreview(route)),()=>{
     selectedRoute=route
     garageBack=tracks
     garage()
   },'tile')
   tile.dataset.route=route
-  tile.append(element('span','caption',name),element('span','number',miles(lapLength(route))+' / lap'))
+  tile.append(element('span','caption',name),element('span','theme',districts[i].theme+' · '+districts[i].ramps.length+' ramps'),element('span','number',miles(lapLength(route))+' / lap'))
   const best=times(route)[0]
   if(best)tile.append(element('span','best',time(best[0])))
   grid.append(tile)
@@ -219,7 +247,7 @@ function controls(){
    text('Times and circuit progress save on this browser.'))
 }
 function board(){
- const box=panel(legacy?'Archive':'Leaderboard',home,'board',legacy?'1 lap':'3 laps')
+ const box=panel(legacy?'Archive':'Leaderboard',home,'board',['3 laps','Old layouts','1 lap'][legacy])
  function step(n){
   selectedRoute=6*Math.floor(selectedRoute/6)+(selectedRoute%6+n+6)%6
   board()
@@ -236,7 +264,7 @@ function board(){
  if(!entries.childElementCount)entries.append(text('No times yet'))
  const raceRoute=primary('Race this route »',()=>{circuit=false;garageBack=board;garage()})
  box.append(variantsBar(board),element('div','pager',prev,trackName(selectedRoute),next),entries,
-   actions(button(legacy?'3 laps':'1 lap archive',()=>{legacy=!legacy;board()}),raceRoute))
+   actions(button(['Old layouts','1 lap archive','Current times'][legacy],()=>{legacy=(legacy+1)%3;board()}),raceRoute))
  focusButton(raceRoute)
 }
 function pauseRace(){
@@ -252,7 +280,8 @@ function pauseRace(){
  focusButton(play)
 }
 function finish(){
- legacy=false
+ legacy=0
+ if(race.transferred)return results()
  const table=times(race.id)
  if(table.length>=10&&race.t>=table[9][0])return results()
  const box=panel('Top 10',null,'records',time(race.t))
@@ -268,7 +297,7 @@ function finish(){
   if(!name){field.value='';field.reportValidity();return}
   localStorage.nycDriver=name
   table.push([race.t,car,manual,name])
-  localStorage['nyc3lap-'+race.id]=JSON.stringify(table.sort((a,b)=>a[0]-b[0]).slice(0,10))
+  localStorage[timeKeys[0]+race.id]=JSON.stringify(table.sort((a,b)=>a[0]-b[0]).slice(0,10))
   results()
  }
  box.append(text(routeLabel(race.id)+' · Finish #'+place()),form)
@@ -279,6 +308,7 @@ function results(){
  const box=panel('Finish #'+p,null,'results',time(r.t))
  box.append(note(routeLabel(r.id)))
  if(circuit){
+  if(r.transferred)box.append(text('Circuit points earned. Times require a full race on this layout.'))
   r.points+=score[p-1]
   standings(r).forEach((b,i)=>{if(b!==r)r.stand[b.i]+=score[i]})
   box.append(text('Race '+(r.id+1)+' / 24  ·  '+r.points+' pts  ·  Rank #'+(1+r.stand.filter(v=>v>r.points).length)))

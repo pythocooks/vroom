@@ -4,7 +4,7 @@ const rnd=()=> (seed=seed*16807%2147483647)/2147483647
 function R(x,y,w,h,k){g.fillStyle=k;g.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
 function direction(){return [1,-1,-1,1][Math.floor(race.id/6)]}
 function newRace(points=0,stand=[0,0,0,0,0]){
- return {id:selectedRoute,car,manual,paint,points,stand,
+ return {layoutVersion:7,id:selectedRoute,car,manual,paint,points,stand,
   d:0,x:0,v:0,gear:1,t:-3,jump:0,damage:0,hitAt:-10,lapStart:0,
   bots:stand.map((_,i)=>({d:10+i*10,x:i%2?4:-4,i}))}
 }
@@ -13,9 +13,20 @@ function start(points,stand){
  drive()
 }
 function resume(){
+ circuit=true
  race=saved()
  selectedRoute=race.id
  car=race.car;paint=race.paint;manual=race.manual
+ if(!race.layoutVersion){
+  // Pre-redesign saves measured progress in meters on the old courses.
+  const oldLengths=[2414.273646,2614.578935,2850.151227,2751.655729,2807.732063,3081.095687]
+  const ratio=lapLength(race.id)/oldLengths[race.id%6]
+  for(const driver of [race,...race.bots])driver.d*=ratio
+  delete race.yaw
+  delete race.slide
+  Object.assign(race,{layoutVersion:7,transferred:race.d>0,drift:0,jump:0,vy:0,kick:0,onRamp:false})
+  race.safeUntil=Math.max(race.t,0)+1
+ }
  race.damage??=0;race.hitAt??=-10;race.lapStart??=0
  drive()
 }
@@ -46,15 +57,27 @@ if(r.wreck){
  recoverDrivers(r)
  return
 }
+const previousSpeed=r.v
 let max=speeds[car]*(1-r.damage*.0012),v=r.v/max
 if(!manual)r.gear=Math.min(6,1+Math.floor(v*5.7))
 let gas=autoGas||keys.arrowup||keys.w,brake=keys.arrowdown||keys.s
-r.v=Math.max(0,r.v+dt*(brake?-85:gas?(v>r.gear/6+.035?-20:(6+car%2+(car>>1))*4*(1-v*.45)/Math.max(1,r.gear-v*6)):-12))
+// The old manual limiter could kick in below the automatic 5 → 6 shift.
+const limit=manual?Math.min(max,max*(r.gear/6+.035)):max
+const power=(6+car%2+(car>>1))*4*(1-v*.45)/Math.max(1,r.gear-v*6)
+if(brake||!gas)r.v=Math.max(0,r.v-dt*(brake?85:12))
+else if(r.v>limit)r.v=Math.max(limit,r.v-20*dt)
+else r.v=Math.min(limit,r.v+dt*power)
 r.v=Math.min(max,r.v)
 let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.aKey))
 if(!steer&&steeringTouch)steer=steeringTouch.value
 let prev=Math.floor(r.d/roadLength)
 physics(r,dt,v,steer)
+// Measure after the speed cap and collisions. Smooth over limiter pulses.
+if(dt>0){
+ const acceleration=(r.v-previousSpeed)/dt
+ const load=r.load||0
+ r.load=load+(Math.min(1,Math.max(0,acceleration/10))-load)*(1-Math.exp(-12*dt))
+}
 recoverDrivers(r)
 if(r.wreck){r.d=Math.min(r.d,roadLength*laps-.01);return}
 if(r.d>=roadLength*laps){
