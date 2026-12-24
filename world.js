@@ -1,4 +1,4 @@
-const T=THREE,V=(...v)=>new T.Vector3(...v),renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}),view=renderer.domElement
+const T=THREE,V=(...v)=>new T.Vector3(...v),renderer=new T.WebGLRenderer({antialias:!navigator.maxTouchPoints,preserveDrawingBuffer:false}),view=renderer.domElement
 view.style.imageRendering='auto';view.style.display='none';document.body.insertBefore(view,c)
 const cam=new T.PerspectiveCamera(65,1,.15,1500),cube=new T.BoxGeometry(),materials={}
 let scene,path,vehicles,meshData,roadLength
@@ -142,12 +142,22 @@ let heading=wrap(r.slide-q.ang)
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
 if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;crash(r,15)}
-let next=sample(r.d),n=r.d/roadLength*N,j=Math.floor(n/90)*90+45
+let n=r.d/roadLength*N,j=Math.floor(n/90)*90+45
 let ramp=n>=j&&n<j+4&&Math.abs(r.x-rampX(j))<3.4
-if(ramp&&!air)r.onRamp=true
-if(r.onRamp){r.jump=(n-j)*.75;r.vy=speed*.195
-if(!ramp)r.onRamp=false}
-else if(air||r.vy>0){r.vy-=21*dt;r.jump=Math.max(0,r.jump+r.vy*dt+q.p.y-next.p.y);if(!r.jump)r.vy=0}
+if(ramp&&!air&&n-j<.6)r.onRamp=true
+// The jump is measured above the local road so downhill sections cannot prolong flight.
+if(r.onRamp&&ramp){
+ r.jump=(n-j)*.75;r.vy=0
+}else{
+ if(r.onRamp){
+  r.onRamp=false
+  r.vy=n>=j+4?Math.min(5.6,speed*.085):0
+ }
+ if(r.jump>0||r.vy>0){
+  r.vy-=34*dt;r.jump=Math.max(0,r.jump+r.vy*dt)
+  if(!r.jump)r.vy=0
+ }
+}
 traffic(r,dt)
 }
 function draw(){
@@ -156,7 +166,7 @@ function placeCar(obj,a,x,h,yaw){
 obj.position.copy(pos(a,x,h+.06));obj.rotation.set(a.slope+(h?Math.atan(r.vy/66):0),-yaw,0,'YXZ');obj.shadow.position.y=.06-h}
 dents(vehicles[0],r.damage);placeCar(vehicles[0],q,r.x,r.jump,angle)
 r.bots.forEach((b,j)=>{vehicles[j+1].visible=b.d<laps*roadLength;let a=sample(b.d);dents(vehicles[j+1],b.damage||0);placeCar(vehicles[j+1],a,b.x,0,a.ang)})
-let yaw=q.ang+wrap(angle-q.ang)*.58,back=7.65+r.v*.009,focus=pos(q,r.x,r.jump*.7)
+let yaw=q.ang+wrap(angle-q.ang)*.58,back=(W<250?10.4:7.65)+r.v*.009,focus=pos(q,r.x,r.jump*.48)
 cam.position.copy(focus).add(V(-Math.sin(yaw)*back,4.1-q.slope*back,Math.cos(yaw)*back))
 cam.lookAt(focus.add(V(Math.sin(yaw)*8,1.05+q.slope*8,-Math.cos(yaw)*8)))
 let shake=Math.max(0,1-(r.t-r.hitAt)*3)
@@ -164,9 +174,23 @@ cam.position.x+=Math.sin(r.t*94)*shake*.26
 renderer.render(scene,cam)
 g.clearRect(0,0,W,H)
 function hud(text,x,y,size,k=F){g.font='italic 900 '+size+'px Arial';g.fillStyle=D;g.fillText(text,x+1,y+1);g.fillStyle=k;g.fillText(text,x,y)}
+let lap=Math.min(laps,1+Math.floor(r.d/roadLength))
+let narrow=W<330
+if(narrow){
+ let x=Math.min(W-35,138)
+ R(2,5,x-2,33,'#101127de')
+ hud('#'+place()+'/6',6,19,13,Y);hud('LAP '+lap+'/3',38,18,8)
+ hud(time(Math.max(0,r.t)),x-38,18,8)
+ hud(names[id%6].toUpperCase(),6,30,7)
+ R(5,34,x-9,2,'#635579');R(5,34,(x-9)*(r.d%roadLength)/roadLength,2,Y)
+ R(W-66,44,63,31,'#101127de')
+ hud(Math.floor(r.v),W-63,58,14);hud('MPH',W-36,58,6);hud((manual?'M':'A')+r.gear,W-19,58,9,Y)
+ hud('DMG '+r.damage+'%',W-63,70,6);R(W-33,65,26,5,'#49465b');R(W-33,65,.26*r.damage,5,'#ff5062')
+ if(r.split&&r.t-r.lapStart<3)hud('LAP TIME  '+time(r.split),W/2-35,106,8)
+}else{
 R(0,8,125,36,'#101127dc');hud('#'+place()+'/6',9,29,21,Y);hud(names[id%6].toUpperCase(),9,40,9)
 hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*(r.d%roadLength)/roadLength,3,Y)
-let lap=Math.min(laps,1+Math.floor(r.d/roadLength))
+
 hud('LAP '+lap+'/'+laps,W/2-21,49,11,Y)
 if(r.split&&r.t-r.lapStart<3)hud((lap===laps?'FINAL LAP':'LAP '+lap)+'   '+time(r.split),W/2-60,72,12)
 g.save();if(touch)g.translate(-8,124-H);R(W-119,H-62,119,19,'#131229dd')
@@ -174,6 +198,8 @@ hud('DMG '+r.damage+'%',W-110,H-49,9)
 R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
 if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
-g.restore();g.save();g.translate(57,touch?108:H-61);g.scale(.077,.077);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke();g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,60,0,7);g.fill();g.restore()
+g.restore()}
+if(r.t-r.impactAt<.8)hud(r.impact+' HIT',W/2-30,H*.4,9,Y)
+g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=narrow?.043:.077;g.scale(scale,scale);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke();g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,60,0,7);g.fill();g.restore()
 if(r.t<.7)hud(r.t<0?Math.ceil(-r.t):'GO!',W/2-12,H*.43,38,Y)
 }

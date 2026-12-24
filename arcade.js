@@ -1,13 +1,32 @@
+// Decode the recorded clips once. Only music and engine can loop.
 const sounds={}
-let started=false
-for(let name of ['motor','music','impact','skid']){
- let a=sounds[name]=new Audio(name+'.mp3')
- a.loop=name!='impact';a.preservesPitch=false;a.volume=0
-}
+let ctx,skidding=false,lastSkid=-10
 function unlock(){
- if(started)return
- started=true
- for(let a of Object.values(sounds))a.play().then(()=>{if(!a.loop)a.pause()}).catch(()=>{started=false})
+ if(!ctx){
+  ctx=new AudioContext()
+  for(let k of ['motor','music','impact','skid'])
+   fetch(k+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+    .then(buffer=>sounds[k]={buffer}).catch(()=>{})
+ }
+ if(ctx.state==='suspended')ctx.resume()
+}
+function sound(k,volume,rate=1){
+ let clip=sounds[k]
+ if(!clip)return
+ if(!volume){
+  if(clip.src){clip.src.stop();clip.src=null}
+  return
+ }
+ if(!clip.src){
+  let src=clip.src=ctx.createBufferSource()
+  src.buffer=clip.buffer;src.loop=k==='motor'||k==='music'
+  clip.gain=ctx.createGain();src.connect(clip.gain).connect(ctx.destination)
+  src.onended=()=>{if(clip.src===src)clip.src=null;src.disconnect()}
+  if(k==='skid')src.start(0,0,.36)
+  else src.start()
+ }
+ clip.gain.gain.value=volume
+ clip.src.playbackRate.value=rate
 }
 addEventListener('pointerdown',unlock,true)
 addEventListener('keydown',unlock,true)
@@ -20,13 +39,17 @@ function toggleSound(b){
  b.textContent=k+' '+localStorage[k].toUpperCase()
 }
 function mix(){
- if(!started)return
- let active=state=='race'&&!document.hidden
- sounds.music.volume=document.hidden||localStorage.Music=='off'?0:active?.25:.14
- let live=active&&localStorage.Effects!='off'
- sounds.motor.volume=live?.16+race.v*.001:0
- sounds.skid.volume=live&&race.v>60&&!race.jump&&(keys.arrowdown||Math.abs(wrap(race.yaw-race.slide))>.19)?.23:0
- if(active)sounds.motor.playbackRate=.66+Math.min(1.4,Math.max(0,race.v/speeds[car]*6-race.gear+1))*.8+race.gear*.06
+ if(!ctx)return
+ const active=state==='race'&&!document.hidden&&localStorage.Effects!=='off'
+ sound('music',document.hidden||localStorage.Music==='off'?0:state==='race'?.2:.14)
+ if(active)sound('motor',.16+race.v*.001,.66+Math.min(1.4,Math.max(0,race.v/speeds[car]*6-race.gear+1))*.8+race.gear*.06)
+ else{sound('motor',0);sound('impact',0)}
+ const slip=!!(active&&race.v>72&&!race.jump&&(keys.arrowdown||keys.s||Math.abs(wrap(race.yaw-race.slide))>.24))
+ if(slip&&!skidding&&ctx.currentTime-lastSkid>1.3){
+  sound('skid',.14);lastSkid=ctx.currentTime
+ }
+ if(!slip)sound('skid',0)
+ skidding=slip
 }
 let obstacles=[]
 function hazards(){
@@ -57,26 +80,44 @@ function hazards(){
    let cone=new T.Mesh(new T.ConeGeometry(.57,1.56,8),mat('#ff5612'))
    cone.position.set(u,.87,0);obj.add(cone);part(F,u,.8,.59,.21,.59)
   }
-  obstacles.push({obj,d,x,type})
+  bake(obj);obstacles.push({obj,d,x,type})
  }
 }
 function gap(a,b){return a-b-roadLength*Math.round((a-b)/roadLength)}
-function crash(r,power){
- if(r.t-r.hitAt<.46||r.v<5)return
+function crash(r,power,solid=false){
+ if(!solid&&(r.t-r.hitAt<.46||r.v<5))return
  r.hitAt=r.t;r.damage=Math.min(100,r.damage+Math.ceil(power*(.3+r.v/170)))
  r.v*=1-power*.012
  if(localStorage.Effects!='off'){
-  let a=sounds.impact;a.currentTime=0;a.volume=.24+power*.018;a.play().catch(()=>{})
+  sound('impact',0);sound('impact',.24+power*.018)
  }
 }
 function traffic(r,dt){
  for(let o of obstacles){
   let distance=gap(o.d,r.d)
-  if(Math.abs(distance)>7)o.obj.visible=true
-  if(o.obj.visible&&Math.abs(distance)<2.8&&Math.abs(o.x-r.x)<3.25&&r.jump<1.45){
-   crash(r,[19,12,16,5][o.type]);o.obj.visible=false
+  if(o.hit!=null){
+   let t=r.t-o.hit
+   if(Math.abs(distance)>100){
+    o.hit=null;o.obj.visible=true
+    let q=sample(o.d);o.obj.position.copy(pos(q,o.x,.04));o.obj.rotation.set(q.slope,-q.ang,0,'YXZ')
+   }else if(t<.84){
+    let q=sample(o.d+t*8)
+    o.obj.position.copy(pos(q,o.x-o.side*t*12,.08+Math.max(0,6*t-10*t*t)))
+    o.obj.rotation.set(q.slope-t*3,-q.ang+t*4,t*o.side*6,'YXZ')
+   }else o.obj.visible=false
+   continue
+  }
+  const reach=[3.6,3.05,3.35,3.1][o.type]
+  if(Math.abs(distance)<3.15&&Math.abs(o.x-r.x)<reach&&r.jump<[1.6,1.9,1.85,1.45][o.type]){
+   o.hit=r.t;o.side=r.x>=o.x?1:-1
+   crash(r,[26,18,24,7][o.type],true)
+   r.v*=[.55,.72,.62,.88][o.type]
+   r.kick=o.side*(o.type===3?4:11)
+   r.impact=['BARRIER','CRATES','TIRES','CONES'][o.type];r.impactAt=r.t
   }
  }
+ r.x=Math.max(-14.45,Math.min(14.45,r.x+(r.kick||0)*dt))
+ r.kick=(r.kick||0)*Math.exp(-6*dt)
  for(let b of r.bots){
   if(b.d>=laps*roadLength)continue
   let turn=wrap(sample(b.d+38).ang-sample(b.d).ang)
@@ -106,6 +147,7 @@ function traffic(r,dt){
 function dents(obj,damage){
  if(obj.wear===damage)return
  obj.wear=damage
+ if(obj.batch)obj.remove(obj.batch)
  for(let o of obj.children){
   if(o===obj.shadow)continue
   o.rest??=o.position.clone()
@@ -127,8 +169,34 @@ function dents(obj,damage){
    v.needsUpdate=true;o.geometry.computeVertexNormals()
   }
  }
+ bake(obj)
 }
-
+// Flatten rigid components in local coordinates, rebuilding only on damage.
+const paintMaterial=new T.MeshLambertMaterial({vertexColors:true})
+function bake(obj){
+ let positions=[],normals=[],colors=[],indices=[]
+ for(let part of obj.children){
+  if(part===obj.shadow)continue
+  part.visible=false;part.updateMatrix()
+  let geo=part.geometry,base=positions.length/3
+  let m=new T.Matrix3().getNormalMatrix(part.matrix),v=V()
+  let c=part.material.color.clone().add(part.material.emissive)
+  for(let j=0;j<geo.attributes.position.count;j++){
+   v.fromBufferAttribute(geo.attributes.position,j).applyMatrix4(part.matrix)
+   positions.push(v.x,v.y,v.z)
+   v.fromBufferAttribute(geo.attributes.normal,j).applyNormalMatrix(m)
+   normals.push(v.x,v.y,v.z);colors.push(c.r,c.g,c.b)
+  }
+  if(geo.index)for(let i of geo.index.array)indices.push(base+i)
+  else for(let j=0;j<geo.attributes.position.count;j++)indices.push(base+j)
+ }
+ let geometry=new T.BufferGeometry()
+ for(let [key,data] of Object.entries({position:positions,normal:normals,color:colors}))
+  geometry.setAttribute(key,new T.Float32BufferAttribute(data,3))
+ geometry.setIndex(indices)
+ obj.batch?.geometry.dispose()
+ obj.batch=new T.Mesh(geometry,paintMaterial);obj.add(obj.batch)
+}
 // Each finger owns one key. Moving into the gap releases it immediately.
 const fingers=new Map()
 function clearTouches(){

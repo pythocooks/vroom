@@ -15,8 +15,9 @@ input{font:inherit;padding:.65em;width:100%;background:#27213f;color:white;borde
 #touch .shift button{height:48px}
 #pause{touch-action:manipulation}
 body{overscroll-behavior:none;-webkit-user-select:none}
+@media(max-aspect-ratio:1/1){#touch button{height:clamp(66px,12vh,86px);width:15vw}#touch .shift{bottom:calc(max(4vh,env(safe-area-inset-bottom)) + clamp(66px,12vh,86px) + 8px)}#touch .pad{gap:4px}}
 </style>
-<script src=three.js></script><canvas id=c></canvas><script src=world.js?v=2></script><div id=ui></div><script>
+<script src=three.js></script><canvas id=c></canvas><script src=world.js?v=3></script><div id=ui></div><script>
 let g=c.getContext('2d'),W,H,seed=7
 const rnd=()=> (seed=seed*16807%2147483647)/2147483647,R=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))},P=(k,...a)=>{g.fillStyle=k;g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);g.fill()},L=(k,x,y,u,v,w=1)=>{let n=Math.ceil(Math.hypot(u-x,v-y));for(let i=0;i<=n;i++)R(x+(u-x)*i/n,y+(v-y)*i/n,w,w,k)},D='#130f29',Y='#ffce44',F='#fff6ce'
 const skies=[['#553388','#ff6279','#ffcf66'],['#153d79','#39bddd','#ffedb8'],['#17113f','#693897','#fc5496'],['#324786','#ef8496','#ffdb90'],['#141233','#293373','#497edd'],['#493490','#ea497a','#ffa23b']]
@@ -170,4 +171,4 @@ function frame(now){let dt=Math.min(.12,(now-last)/1000);last=now
 if(state=='race'){while(dt>0&&state=='race'){update(Math.min(.016,dt));dt-=.016}if(state=='race'){draw();if(now-lastSave>500){save();lastSave=now}}}}
 function loop(t){frame(t);mix();requestAnimationFrame(loop)}
 </script>
-<script src="arcade.js?v=2"></script><script>requestAnimationFrame(loop)</script>
+<script src="arcade.js?v=3"></script><script>requestAnimationFrame(loop)</script>
