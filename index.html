@@ -1,7 +1,12 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>NYC Overdrive</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#100d24;color:ivory;font:bold clamp(13px,1.3vw,22px) monospace;text-transform:uppercase;overflow:hidden;user-select:none}canvas{width:100%;height:100%;position:absolute;image-rendering:pixelated}#ui{position:absolute;inset:0;display:flex;align-items:center;padding:5vw;background:linear-gradient(90deg,#120c2aaa,transparent 64%)}button{cursor:pointer;color:inherit;background:#19132fee;border:2px solid #695780;font:inherit;text-transform:inherit;padding:.7em 1em;box-shadow:0 4px #100b21}button:hover,button:focus-visible,.on{background:#ffcf41;color:#180e2c;border-color:#fff592;outline:none}button:active{transform:translateY(3px)}nav{display:grid;gap:1.6vh;width:min(31vw,390px);margin-top:35vh}nav button{text-align:left;font:italic 1000 clamp(16px,1.55vw,30px) Arial;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);border:none;padding:.78em 1.3em;letter-spacing:1px}nav button:after{content:'»';float:right}nav button:first-child,.go{background:#ffcf41;color:#180e2c}nav button:first-child:hover,.go:hover{background:white}footer,header{position:absolute;left:5%;right:5%;display:flex;justify-content:space-between;font-size:.8em;letter-spacing:2px;text-shadow:2px 2px #181029}footer{bottom:4%}header{top:5%}b{color:#ffcf41}section{background:#150f2af5;padding:2vw;width:min(850px,95%);margin:auto;border:2px solid #80517e;box-shadow:8px 8px #10091e;max-height:94vh;overflow:auto}h1{font:italic 1000 2em Arial;margin:0 0 .6em;color:#ffce46}article{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}article button{padding:.5em}img{display:block;width:100%;image-rendering:pixelated;margin-bottom:6px}.row{display:flex;gap:7px;margin:14px 0;flex-wrap:wrap}.row>*{flex:auto}small{display:block;margin:6px;color:#fb86ae}.on small,button:hover small{color:#641739}#touch{position:absolute;bottom:4%;width:100%;display:flex;justify-content:space-around;touch-action:none}#touch button{opacity:.7;padding:1em}#pause{position:absolute;top:3%;right:3%}
+*{box-sizing:border-box}body{margin:0;background:#100d24;color:ivory;font:bold clamp(13px,1.3vw,22px) monospace;text-transform:uppercase;overflow:hidden;user-select:none}canvas{width:100%;height:100%;position:absolute;image-rendering:pixelated}#ui{position:absolute;inset:0;display:flex;align-items:center;padding:5vw;background:linear-gradient(90deg,#120c2aaa,transparent 64%)}button{cursor:pointer;color:inherit;background:#19132fee;border:2px solid #695780;font:inherit;text-transform:inherit;padding:.7em 1em;box-shadow:0 4px #100b21}button:focus-visible,.on{background:#ffcf41;color:#180e2c;border-color:#fff592;outline:none}button:active{transform:translateY(3px)}nav{display:grid;gap:1.6vh;width:min(31vw,390px);margin-top:35vh}nav button{text-align:left;font:italic 1000 clamp(16px,1.55vw,30px) Arial;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);border:none;padding:.78em 1.3em;letter-spacing:1px}nav button:after{content:'»';float:right}.go{background:#ffcf41;color:#180e2c}.go:hover{background:white}footer,header{position:absolute;left:5%;right:5%;display:flex;justify-content:space-between;font-size:.8em;letter-spacing:2px;text-shadow:2px 2px #181029}footer{bottom:4%}header{top:5%}b{color:#ffcf41}section{background:#150f2af5;padding:2vw;width:min(850px,95%);margin:auto;border:2px solid #80517e;box-shadow:8px 8px #10091e;max-height:94vh;overflow:auto}h1{font:italic 1000 2em Arial;margin:0 0 .6em;color:#ffce46}article{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}article button{padding:.5em}img{display:block;width:100%;image-rendering:pixelated;margin-bottom:6px}.row{display:flex;gap:7px;margin:14px 0;flex-wrap:wrap}.row>*{flex:auto}small{display:block;margin:6px;color:#fb86ae}.on small{color:#641739}#touch{position:absolute;bottom:4%;width:100%;display:flex;justify-content:space-around;touch-action:none}#touch button{opacity:.7;padding:1em}#pause{position:absolute;top:3%;right:3%}
 @media(max-aspect-ratio:1/1){nav{width:65vw}footer,header{letter-spacing:0}article{grid-template-columns:repeat(2,1fr)}}
+button:hover:not(.on){border-color:white;filter:brightness(1.32)}
+nav button:hover{filter:none!important}
+nav button:focus{background:#ffcf41;color:#180e2c;outline:none}
+section button:focus-visible:not(.on){outline:2px solid white;outline-offset:2px;background:#322345;color:white}
+input{font:inherit;padding:.65em;width:100%;background:#27213f;color:white;border:2px solid #ffce46;text-transform:uppercase}
 </style>
 <script src=three.js></script><canvas id=c></canvas><script src=world.js></script><div id=ui></div><script>
 let g=c.getContext('2d'),W,H,seed=7
@@ -67,35 +72,52 @@ P('#fe936e',0,H*.97,W,H*.75,W,H*.76,0,H)
 R(0,H*.63,W,6,'#100c23');for(let i=0;i<W;i+=23)R(i,H*.63,14,2,Y)
 hero();let a=Math.min(W/104,H/53)
 logo('NYC',W*.076,H*.155,a*1.46,F);logo('OVERDRIVE',W*.066,H*.377,a,'#ff4665')
-ui.style.background='none';ui.innerHTML='<header><span>▰▰▰ NEW YORK CITY</span><b>ARCADE SERIES &nbsp; / &nbsp; 01</b></header><nav>'+btn('Single race','selectRace(false)')+btn(saved()?'Resume circuit':'Circuit','selectRace(true)')+btn('Leaderboard','board()')+btn('Controls','controls()')+'</nav><footer><span>↑ ↓ SELECT &nbsp; ENTER CONFIRM</span><span>6 TRACKS &nbsp; / &nbsp; 8 CARS</span></footer>'}
+ui.style.background='none';ui.innerHTML='<header><span>▰▰▰ NEW YORK CITY</span><b>ARCADE SERIES &nbsp; / &nbsp; 01</b></header><nav>'+btn('Single race','selectRace(false)')+btn(saved()?'Resume circuit':'Circuit','selectRace(true)')+btn('Leaderboard','board()')+btn('Controls','controls()')+'</nav><footer><span>↑ ↓ SELECT &nbsp; ENTER CONFIRM</span><span>6 TRACKS &nbsp; / &nbsp; 8 CARS</span></footer>';ui.querySelector('nav button').focus()}
 const names=['Brooklyn Bridge','Central Park','Times Square','Hudson Run','Midtown Night','Coney Island'],variants=['Standard','Mirror','Reverse','Mirror + Rev'],cars=['Comet','Pico','Falcon','Viper GT','Specter','Blaze','Cyclone','Apex X'],classes=['Beginner','Intermediate','Expert','Extreme'],speeds=[128,134,145,151,164,171,182,194]
 let state,id=0,car=0,paint=0,manual=false,circuit=false,race,keys={},cache={}
+ui.addEventListener('pointermove',e=>{let b=e.target.closest('nav button');if(b&&b!==document.activeElement)b.focus()})
 function btn(label,action,on=false){return '<button class="'+(on?'on':'')+'" onclick="'+action+'">'+label+'</button>'}
 function panel(title,html){state='panel';ui.style.background='#10082288';ui.innerHTML='<section><h1>'+title+'</h1>'+html+'</section>'}
 function saved(){return JSON.parse(localStorage.nyc3Circuit||'null')}
 function selectRace(mode){circuit=mode;if(!mode)return tracks()
-let a=saved();panel('City circuit',a?'<p>Race '+(a.id+1)+' / 24 · '+names[a.id%6]+' · '+variants[Math.floor(a.id/6)]+'</p><p>'+cars[a.car]+' · '+a.points+' points</p>'+btn('Resume','resume()',true)+btn('New circuit','replaceSave()')+btn('Back','home()'):'<p>Race all six routes in each of four configurations. Earn 10, 7, 5, 3, 2 or 1 point by finishing position. Beat five rivals on total points.</p><p>Progress saves automatically on this browser.</p>'+btn('Back','home()')+btn('Choose car','id=0;garage()',true))}
+let a=saved();panel('City circuit',a?'<p>Race '+(a.id+1)+' / 24 · '+names[a.id%6]+' · '+variants[Math.floor(a.id/6)]+'</p><p>'+cars[a.car]+' · '+a.points+' points</p>'+btn('Resume','resume()',true)+btn('New circuit','replaceSave()')+btn('Back','home()'):'<p>Three laps per race. Race all six routes in each of four configurations. Earn 10, 7, 5, 3, 2 or 1 point by finishing position. Beat five rivals on total points.</p><p>Progress saves automatically on this browser.</p>'+btn('Back','home()')+btn('Choose car','id=0;garage()',true))}
 function replaceSave(){panel('Replace circuit?',btn('Cancel','selectRace(true)')+btn('Start fresh','id=0;garage()'))}
 function resume(){race=saved();({id,car,paint,manual}=race);drive()}
 function choices(){return '<div class=row>'+variants.map((v,i)=>btn(v,'id=id%6+'+i*6+';'+page+'()',Math.floor(id/6)==i)).join('')+'</div>'}
 let page
-function tracks(){page='tracks';panel('Single race / Route',choices()+'<article>'+names.map((n,i)=>btn('<img src="route'+i+'.jpg">'+n,'id='+i+'+6*Math.floor(id/6);garage()',i==id%6)).join('')+'</article>'+btn('Back','home()'))}
+function tracks(){page='tracks';panel('Single race / 3 laps',choices()+'<article>'+names.map((n,i)=>btn('<img src="route'+i+'.jpg">'+n,'id='+i+'+6*Math.floor(id/6);garage()',i==id%6)).join('')+'</article>'+btn('Back','home()'))}
 function garage(){panel('Garage / '+cars[car],'<article style="grid-template-columns:repeat(4,1fr)">'+cars.map((n,i)=>btn('<img src="'+(cache['v'+i+paint]??=preview(i))+'">'+n+'<small>'+classes[i>>1]+'</small>','car='+i+';garage()',i==car)).join('')+'</article><b>'+speeds[car]+' mph</b> · Accel '+(6+car%2+(car>>1))+' · Grip '+(10-car)+'<div class=row>'+colors.map((k,i)=>'<button aria-label="Paint '+(i+1)+'" style="background:'+k+';border:3px solid '+(paint==i?'white':'transparent')+'" onclick="paint='+i+';garage()">'+(paint==i?'✓':'&nbsp;')+'</button>').join('')+'</div><div class=row>'+btn('Automatic','manual=false;garage()',!manual)+btn('Manual · A / Z','manual=true;garage()',manual)+'</div><div class=row>'+btn('Back','selectRace(circuit)')+btn('Start race »','start()',true)+'</div>')}
-function controls(){panel('Controls','<p>↑ Gas &nbsp; ↓ Brake &nbsp; ← → Steer</p><p>A Shift up · Z Shift down · Esc Pause</p><p>Hit yellow ramps for jumps. Avoid barriers and rival cars. Slow down before sharp turns.</p><p>Circuits save on pause and during play. Times and saves stay in this browser.</p>'+btn('Back','home()'))}
+function controls(){panel('Controls',audioButtons()+'<p>↑ Gas &nbsp; ↓ Brake &nbsp; ← → Steer</p><p>A Shift up · Z Shift down · Esc Pause</p><p>Race three laps. Damage slows your car. Repair 25% at each lap line.</p><p>Hit yellow ramps for jumps. Avoid barriers and rival cars. Slow down before sharp turns.</p><p>Circuits save on pause and during play. Times and saves stay in this browser.</p>'+btn('Back','home()'))}
 function time(t){return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
-function times(){return JSON.parse(localStorage['nyc'+id]||'[]')}
-function board(){page='board';panel('Leaderboard',choices()+'<div class=row>'+btn('‹','id=(id+5)%6+6*Math.floor(id/6);board()')+'<p>'+names[id%6]+'</p>'+btn('›','id=(id+1)%6+6*Math.floor(id/6);board()')+'</div>'+ (times().map(([t,i,m],j)=>'<p>#'+(j+1)+' &nbsp; <b>'+time(t)+'</b> &nbsp; '+cars[i]+' · '+(m?'MT':'AT')+'</p>').join('')||'<p>No times yet</p>')+btn('Back','home()')+btn('Race this route','circuit=false;garage()',true))}
+const laps=3
+function times(){return JSON.parse(localStorage['nyc3lap-'+id]||'[]')}
+function driverName(n){return String(n||'').replace(/[^a-zA-Z0-9 _.-]/g,'').trim().slice(0,12).toUpperCase()||'DRIVER'}
+function record(){
+ let n=driverName(document.getElementById('driver').value)
+ localStorage.nycDriver=n
+ let a=times();a.push([race.t,car,manual,n])
+ localStorage['nyc3lap-'+id]=JSON.stringify(a.sort((a,b)=>a[0]-b[0]).slice(0,10))
+ results()
+}
+let legacy=false
+function board(){page='board';panel(legacy?'Archive · 1 lap':'Leaderboard · 3 laps',choices()+'<div class=row>'+btn('‹','id=(id+5)%6+6*Math.floor(id/6);board()')+'<p>'+names[id%6]+'</p>'+btn('›','id=(id+1)%6+6*Math.floor(id/6);board()')+'</div>'+ ((legacy?JSON.parse(localStorage['nyc'+id]||'[]'):times()).map(([t,i,m,n],j)=>'<p>#'+(j+1)+' · '+driverName(n)+' &nbsp; <b>'+time(t)+'</b> &nbsp; '+cars[i]+' · '+(m?'MT':'AT')+'</p>').join('')||'<p>No times yet</p>')+btn('Back','home()')+btn('Race this route','circuit=false;garage()',true)+btn(legacy?'3 laps':'1 lap archive','legacy=!legacy;board()'))}
 const lengths=[2800,3000,2400,3400,3200,3100],score=[10,7,5,3,2,1]
 function start(points=0,stand=[0,0,0,0,0]){
 race={id,car,manual,paint,points,stand,d:0,x:0,v:0,gear:1,t:-3,jump:0,bots:stand.map((_,i)=>({d:10+i*10,x:i%2?.48:-.48,i}))};drive()}
 let lastSave=0
 function drive(){state='race';view.style.display='block';keys={};ui.style.background='none';ui.innerHTML='<button id=pause onclick="pauseRace()">II</button>'+ (navigator.maxTouchPoints?'<div id=touch>'+['←','→','Brake','Gas',...(manual?['A','Z']:[])].map((l,i)=>'<button onpointerdown="press(\''+['arrowleft','arrowright','arrowdown','arrowup','a','z'][i]+'\');this.setPointerCapture(event.pointerId)" onlostpointercapture="keys[\''+['arrowleft','arrowright','arrowdown','arrowup','a','z'][i]+'\']=false">'+l+'</button>').join('')+'</div>':'')
-build();save();draw()}
+race.damage??=0;race.hitAt??=-10;race.lapStart??=0;build();save();draw()}
 function save(){if(circuit)localStorage.nyc3Circuit=JSON.stringify(race)}
-function pauseRace(){if(state!='race')return;save();panel('Paused', '<p>'+names[id%6]+' / '+variants[Math.floor(id/6)]+'</p>'+btn('Resume','drive()',true)+btn(circuit?'Save & exit':'Exit','home()')+btn('Restart race','start(race.points,race.stand)'))}
+function pauseRace(){if(state!='race')return;save();panel('Paused', '<p>'+names[id%6]+' / '+variants[Math.floor(id/6)]+'</p>'+btn('Resume','drive()',true)+btn(circuit?'Save & exit':'Exit','home()')+btn('Restart race','start(race.points,race.stand)')+audioButtons())}
 function place(){return race.bots.filter(b=>b.d>race.d).length+1}
-function finish(){
-let r=race,p=place(),a=times();a.push([r.t,car,manual]);localStorage['nyc'+id]=JSON.stringify(a.sort((a,b)=>a[0]-b[0]).slice(0,10))
+function finish(){legacy=false;
+let a=times()
+if(a.length>=10&&race.t>=a[9][0])return results()
+panel('Top 10 · '+time(race.t),'<form onsubmit="event.preventDefault();record()"><p>'+names[id%6]+' · 3 laps · Finish #'+place()+'</p><label>Driver name<input id=driver maxlength=12 required autocomplete=off placeholder="Your name"></label><div class=row><button class=on>Save time</button><button type=button onclick="results()">Skip</button></div></form>')
+let field=document.getElementById('driver');field.value=localStorage.nycDriver||'';field.focus();field.select()
+}
+function results(){
+let r=race,p=place()
 let html='<p>'+names[id%6]+' · '+variants[Math.floor(id/6)]+' &nbsp; <b>'+time(r.t)+'</b></p>'
 if(circuit){r.points+=score[p-1];[...r.bots,{d:r.d,i:5}].sort((a,b)=>b.d-a.d).forEach((b,i)=>{if(b.i<5)r.stand[b.i]+=score[i]})
 html+='<p>Race '+(id+1)+' / 24 · '+r.points+' pts · Circuit rank #'+(1+r.stand.filter(v=>v>r.points).length)+'</p>'
@@ -105,14 +127,18 @@ panel('Finish / #'+p,html+btn('Main menu','home()'))}
 function direction(){return [1,-1,-1,1][Math.floor(id/6)]}
 function update(dt){
 let r=race,i=id%6;r.t+=dt;if(r.t<0)return
-let max=speeds[car],v=r.v/max
+let max=speeds[car]*(1-r.damage*.0012),v=r.v/max
 if(!manual)r.gear=Math.min(6,1+Math.floor(v*5.7))
 let gas=keys.arrowup||keys.w,brake=keys.arrowdown||keys.s
 r.v=Math.max(0,r.v+dt*(brake?-85:gas?(v>r.gear/6+.035?-20:(6+car%2+(car>>1))*4*(1-v*.45)/Math.max(1,r.gear-v*6)):-12))
 r.v=Math.min(max,r.v)
 let steer=Number(!!(keys.arrowright||keys.d))-Number(!!(keys.arrowleft||keys.aKey))
+let prev=Math.floor(r.d/roadLength)
 physics(r,dt,v,steer)
-if(r.d>=lengths[i])finish()}
+if(r.d>=roadLength*laps)return finish()
+if(Math.floor(r.d/roadLength)>prev){
+ r.split=r.t-r.lapStart;r.lapStart=r.t;r.damage=Math.max(0,r.damage-25);save()
+}}
 function props(i,x,y,s){
 g.save();g.translate(x,y);g.scale(s,s)
 if(i==1||i==5){R(-2,-28,4,28,'#53253b');for(let j=0;j<4;j++)R(-12+j*2,-25-j*6,24-j*4,10,(i==1?['#155346','#207952','#56a651','#97cf55']:['#a83254','#db4642','#fc7846','#ffc153'])[j])}
@@ -124,12 +150,13 @@ function press(k){if(k=='escape'&&state=='panel'&&ui.querySelector('h1')?.textCo
 if(state=='race'){if(k=='escape'||k=='p')pauseRace();else if(manual)race.gear=Math.min(6,Math.max(1,race.gear+(k=='a'?1:k=='z'?-1:0)))}
 else if(k.startsWith('arrow')){let a=[...ui.querySelectorAll('button')],n=a.indexOf(document.activeElement);a[(n+(k=='arrowup'||k=='arrowleft'?-1:1)+a.length)%a.length].focus()}
 else if(k=='enter'&&document.activeElement==document.body)ui.querySelector('button')?.click()}
-onkeydown=e=>{if(e.key=='Enter'&&document.activeElement==document.body)e.preventDefault();if(!e.repeat)press(e.key.toLowerCase())};onkeyup=e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()=='a')keys.aKey=false}
+onkeydown=e=>{if(e.target.tagName=='INPUT')return;if(e.key=='Enter'&&document.activeElement==document.body)e.preventDefault();if(!e.repeat)press(e.key.toLowerCase())};onkeyup=e=>{keys[e.key.toLowerCase()]=false;if(e.key.toLowerCase()=='a')keys.aKey=false}
 onblur=()=>pauseRace();onpagehide=()=>{if(state=='race')save()}
 function size(){H=c.height=320;W=c.width=Math.round(H*innerWidth/innerHeight);if(state=='race')drive();else if(!state||state=='home')home()}
 onresize=size;size()
 let last=performance.now()
 function frame(now){let dt=Math.min(.12,(now-last)/1000);last=now
 if(state=='race'){while(dt>0&&state=='race'){update(Math.min(.016,dt));dt-=.016}if(state=='race'){draw();if(now-lastSave>500){save();lastSave=now}}}}
-function loop(t){frame(t);requestAnimationFrame(loop)}requestAnimationFrame(loop)
+function loop(t){frame(t);mix();requestAnimationFrame(loop)}
 </script>
+<script src="arcade.js"></script><script>requestAnimationFrame(loop)</script>

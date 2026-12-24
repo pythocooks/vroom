@@ -128,7 +128,7 @@ let group=meshData.slice(start,start+240),batch=new T.InstancedMesh(cube,mat('#f
 group.forEach(([m,k],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,k)});batch.computeBoundingSphere();scene.add(batch)}
 meshData=null
 vehicles=[vehicle(car,colors[paint]),...race.bots.map(b=>vehicle((car+b.i+1)%8,colors[(paint+b.i+1)%6]))];scene.add(...vehicles)
-renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+hazards();renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
 function rampX(j){return (Math.floor(j/90)%2?6:-6)*direction()}
 function physics(r,dt,v,steer){
@@ -141,32 +141,38 @@ let heading=wrap(r.slide-q.ang)
 
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
-if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;r.v*=.71}
+if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;crash(r,15)}
 let next=sample(r.d),n=r.d/roadLength*N,j=Math.floor(n/90)*90+45
 let ramp=n>=j&&n<j+4&&Math.abs(r.x-rampX(j))<3.4
 if(ramp&&!air)r.onRamp=true
 if(r.onRamp){r.jump=(n-j)*.75;r.vy=speed*.195
 if(!ramp)r.onRamp=false}
 else if(air||r.vy>0){r.vy-=21*dt;r.jump=Math.max(0,r.jump+r.vy*dt+q.p.y-next.p.y);if(!r.jump)r.vy=0}
-for(let b of r.bots){
-b.d+=dt*Math.min(r.t*10,speeds[car]*.447*(.65+.044*((b.i+id)%5))*(1-.48*Math.abs(wrap(sample(b.d+42).ang-sample(b.d).ang))))
-b.x=(b.i%2?5:-5)+2.8*Math.sin(b.d/80+b.i)
-if(r.jump<1.3&&Math.abs(b.d-r.d)<4.3&&Math.abs(b.x-r.x)<2.15){r.x=b.x+(r.x>b.x?2.25:-2.25);r.v*=.83}}
+traffic(r,dt)
 }
 function draw(){
 let r=race,q=sample(r.d),angle=r.yaw??q.ang
 function placeCar(obj,a,x,h,yaw){
 obj.position.copy(pos(a,x,h+.06));obj.rotation.set(a.slope+(h?Math.atan(r.vy/66):0),-yaw,0,'YXZ');obj.shadow.position.y=.06-h}
-placeCar(vehicles[0],q,r.x,r.jump,angle)
-r.bots.forEach((b,j)=>{let a=sample(b.d);placeCar(vehicles[j+1],a,b.x,0,a.ang)})
+dents(vehicles[0],r.damage);placeCar(vehicles[0],q,r.x,r.jump,angle)
+r.bots.forEach((b,j)=>{vehicles[j+1].visible=b.d<laps*roadLength;let a=sample(b.d);dents(vehicles[j+1],b.damage||0);placeCar(vehicles[j+1],a,b.x,0,a.ang)})
 let yaw=q.ang+wrap(angle-q.ang)*.58,back=7.65+r.v*.009,focus=pos(q,r.x,r.jump*.7)
 cam.position.copy(focus).add(V(-Math.sin(yaw)*back,4.1-q.slope*back,Math.cos(yaw)*back))
 cam.lookAt(focus.add(V(Math.sin(yaw)*8,1.05+q.slope*8,-Math.cos(yaw)*8)))
+let shake=Math.max(0,1-(r.t-r.hitAt)*3)
+cam.position.x+=Math.sin(r.t*94)*shake*.26
 renderer.render(scene,cam)
 g.clearRect(0,0,W,H)
 function hud(text,x,y,size,k=F){g.font='italic 900 '+size+'px Arial';g.fillStyle=D;g.fillText(text,x+1,y+1);g.fillStyle=k;g.fillText(text,x,y)}
 R(0,8,125,36,'#101127dc');hud('#'+place()+'/6',9,29,21,Y);hud(names[id%6].toUpperCase(),9,40,9)
-hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*r.d/roadLength,3,Y)
+hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*(r.d%roadLength)/roadLength,3,Y)
+let lap=Math.min(laps,1+Math.floor(r.d/roadLength))
+hud('LAP '+lap+'/'+laps,W/2-21,49,11,Y)
+if(r.split&&r.t-r.lapStart<3)hud((lap===laps?'FINAL LAP':'LAP '+lap)+'   '+time(r.split),W/2-60,72,12)
+R(W-119,H-62,119,19,'#131229dd')
+hud('DMG '+r.damage+'%',W-110,H-49,9)
+R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
+if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
 g.save();g.translate(57,H-61);g.scale(.077,.077);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke();g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,60,0,7);g.fill();g.restore()
 if(r.t<.7)hud(r.t<0?Math.ceil(-r.t):'GO!',W/2-12,H*.43,38,Y)
