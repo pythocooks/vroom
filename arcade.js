@@ -128,3 +128,52 @@ function dents(obj,damage){
   }
  }
 }
+
+// Each finger owns one key. Moving into the gap releases it immediately.
+const fingers=new Map()
+function clearTouches(){
+ for(let k of fingers.values())if(k)keys[k]=false
+ fingers.clear()
+ document.querySelectorAll('#touch .held').forEach(b=>b.classList.remove('held'))
+}
+function finger(id,k,ended=false){
+ let old=fingers.get(id)
+ if(ended)fingers.delete(id)
+ else fingers.set(id,k)
+ if(old===k)return
+ if(old&&![...fingers.values()].includes(old)){
+  keys[old]=false
+  document.querySelector('#touch [data-key="'+old+'"]')?.classList.remove('held')
+ }
+ if(k){
+  press(k)
+  document.querySelector('#touch [data-key="'+k+'"]')?.classList.add('held')
+ }
+}
+function touchControls(){
+ clearTouches()
+ let pad=document.createElement('div')
+ pad.id='touch'
+ function pair(a,b,extra=''){
+  return '<div class="pad '+extra+'">'+[a,b].map(([k,t])=>'<button data-key="'+k+'">'+t+'</button>').join('')+'</div>'
+ }
+ pad.innerHTML=pair(['arrowleft','◀︎'],['arrowright','▶︎'])+pair(['arrowdown','Brake'],['arrowup','Gas'])+(manual?pair(['z','−'],['a','+'],'shift'):'')
+ ui.append(pad)
+ pad.oncontextmenu=e=>e.preventDefault()
+ pad.onpointerdown=e=>{
+  if(!e.target.dataset.key)return
+  e.preventDefault()
+  pad.setPointerCapture(e.pointerId)
+  finger(e.pointerId,e.target.dataset.key)
+ }
+ pad.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return
+  if(!e.buttons)return finger(e.pointerId,null,true)
+  let b=document.elementFromPoint(e.clientX,e.clientY)
+  finger(e.pointerId,b?.dataset.key||null)
+ }
+ pad.onlostpointercapture=e=>{if(e.target===pad)finger(e.pointerId,null,true)}
+}
+for(let name of ['pointerup','pointercancel'])window.addEventListener(name,e=>finger(e.pointerId,null,true),true)
+window.addEventListener('blur',clearTouches)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTouches();pauseRace()}})

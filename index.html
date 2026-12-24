@@ -7,8 +7,16 @@ nav button:hover{filter:none!important}
 nav button:focus{background:#ffcf41;color:#180e2c;outline:none}
 section button:focus-visible:not(.on){outline:2px solid white;outline-offset:2px;background:#322345;color:white}
 input{font:inherit;padding:.65em;width:100%;background:#27213f;color:white;border:2px solid #ffce46;text-transform:uppercase}
+#touch{inset:0;bottom:0;justify-content:space-between;align-items:flex-end;pointer-events:none;padding:0 3vw max(4vh,env(safe-area-inset-bottom))}
+#touch .pad{display:flex;gap:6px;pointer-events:auto;touch-action:none}
+#touch button{width:clamp(61px,12vw,112px);height:clamp(68px,18vh,105px);font:bold clamp(15px,2.3vw,25px) Arial;border:2px solid #ffffffab;background:#13142dc9;border-radius:18px;opacity:1;padding:0;color:white;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+#touch button.held{background:#ffcf41;color:#121126;transform:translateY(3px)}
+#touch .shift{position:absolute;right:3vw;bottom:calc(max(4vh,env(safe-area-inset-bottom)) + clamp(68px,18vh,105px) + 9px)}
+#touch .shift button{height:48px}
+#pause{touch-action:manipulation}
+body{overscroll-behavior:none;-webkit-user-select:none}
 </style>
-<script src=three.js></script><canvas id=c></canvas><script src=world.js></script><div id=ui></div><script>
+<script src=three.js></script><canvas id=c></canvas><script src=world.js?v=2></script><div id=ui></div><script>
 let g=c.getContext('2d'),W,H,seed=7
 const rnd=()=> (seed=seed*16807%2147483647)/2147483647,R=(x,y,w,h,k)=>{g.fillStyle=k;g.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))},P=(k,...a)=>{g.fillStyle=k;g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);g.fill()},L=(k,x,y,u,v,w=1)=>{let n=Math.ceil(Math.hypot(u-x,v-y));for(let i=0;i<=n;i++)R(x+(u-x)*i/n,y+(v-y)*i/n,w,w,k)},D='#130f29',Y='#ffce44',F='#fff6ce'
 const skies=[['#553388','#ff6279','#ffcf66'],['#153d79','#39bddd','#ffedb8'],['#17113f','#693897','#fc5496'],['#324786','#ef8496','#ffdb90'],['#141233','#293373','#497edd'],['#493490','#ea497a','#ffa23b']]
@@ -77,7 +85,7 @@ const names=['Brooklyn Bridge','Central Park','Times Square','Hudson Run','Midto
 let state,id=0,car=0,paint=0,manual=false,circuit=false,race,keys={},cache={}
 ui.addEventListener('pointermove',e=>{let b=e.target.closest('nav button');if(b&&b!==document.activeElement)b.focus()})
 function btn(label,action,on=false){return '<button class="'+(on?'on':'')+'" onclick="'+action+'">'+label+'</button>'}
-function panel(title,html){state='panel';ui.style.background='#10082288';ui.innerHTML='<section><h1>'+title+'</h1>'+html+'</section>'}
+function panel(title,html){if(typeof clearTouches=='function')clearTouches();state='panel';ui.style.background='#10082288';ui.innerHTML='<section><h1>'+title+'</h1>'+html+'</section>'}
 function saved(){return JSON.parse(localStorage.nyc3Circuit||'null')}
 function selectRace(mode){circuit=mode;if(!mode)return tracks()
 let a=saved();panel('City circuit',a?'<p>Race '+(a.id+1)+' / 24 · '+names[a.id%6]+' · '+variants[Math.floor(a.id/6)]+'</p><p>'+cars[a.car]+' · '+a.points+' points</p>'+btn('Resume','resume()',true)+btn('New circuit','replaceSave()')+btn('Back','home()'):'<p>Three laps per race. Race all six routes in each of four configurations. Earn 10, 7, 5, 3, 2 or 1 point by finishing position. Beat five rivals on total points.</p><p>Progress saves automatically on this browser.</p>'+btn('Back','home()')+btn('Choose car','id=0;garage()',true))}
@@ -105,7 +113,10 @@ const lengths=[2800,3000,2400,3400,3200,3100],score=[10,7,5,3,2,1]
 function start(points=0,stand=[0,0,0,0,0]){
 race={id,car,manual,paint,points,stand,d:0,x:0,v:0,gear:1,t:-3,jump:0,bots:stand.map((_,i)=>({d:10+i*10,x:i%2?.48:-.48,i}))};drive()}
 let lastSave=0
-function drive(){state='race';view.style.display='block';keys={};ui.style.background='none';ui.innerHTML='<button id=pause onclick="pauseRace()">II</button>'+ (navigator.maxTouchPoints?'<div id=touch>'+['←','→','Brake','Gas',...(manual?['A','Z']:[])].map((l,i)=>'<button onpointerdown="press(\''+['arrowleft','arrowright','arrowdown','arrowup','a','z'][i]+'\');this.setPointerCapture(event.pointerId)" onlostpointercapture="keys[\''+['arrowleft','arrowright','arrowdown','arrowup','a','z'][i]+'\']=false">'+l+'</button>').join('')+'</div>':'')
+function drive(){
+ state='race';view.style.display='block';keys={};ui.style.background='none'
+ ui.innerHTML='<button id=pause onclick="pauseRace()">II</button>'
+ if(navigator.maxTouchPoints||matchMedia('(pointer:coarse)').matches)touchControls()
 race.damage??=0;race.hitAt??=-10;race.lapStart??=0;build();save();draw()}
 function save(){if(circuit)localStorage.nyc3Circuit=JSON.stringify(race)}
 function pauseRace(){if(state!='race')return;save();panel('Paused', '<p>'+names[id%6]+' / '+variants[Math.floor(id/6)]+'</p>'+btn('Resume','drive()',true)+btn(circuit?'Save & exit':'Exit','home()')+btn('Restart race','start(race.points,race.stand)')+audioButtons())}
@@ -159,4 +170,4 @@ function frame(now){let dt=Math.min(.12,(now-last)/1000);last=now
 if(state=='race'){while(dt>0&&state=='race'){update(Math.min(.016,dt));dt-=.016}if(state=='race'){draw();if(now-lastSave>500){save();lastSave=now}}}}
 function loop(t){frame(t);mix();requestAnimationFrame(loop)}
 </script>
-<script src="arcade.js"></script><script>requestAnimationFrame(loop)</script>
+<script src="arcade.js?v=2"></script><script>requestAnimationFrame(loop)</script>

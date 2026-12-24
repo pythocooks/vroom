@@ -135,7 +135,7 @@ function physics(r,dt,v,steer){
 let q=sample(r.d),speed=r.v*.447,air=r.jump>.01
 r.yaw??=q.ang;r.vy??=0;r.slide??=q.ang
 let delta=wrap(r.yaw-q.ang)
-r.yaw+=dt*(steer*(1.78-car*.045)*Math.min(1,speed/10)/(1+v*.6)*(air?.24:1)-delta*(steer?.5:2.3))
+r.yaw+=dt*(steer*(1.78-car*.045)*Math.min(1,speed/10)/(1+v*.6)*(air?.24:1)-delta*(steer?.5:4.2))
 r.slide+=wrap(r.yaw-r.slide)*dt*(air?1:9-car*.48)
 let heading=wrap(r.slide-q.ang)
 
@@ -151,7 +151,7 @@ else if(air||r.vy>0){r.vy-=21*dt;r.jump=Math.max(0,r.jump+r.vy*dt+q.p.y-next.p.y
 traffic(r,dt)
 }
 function draw(){
-let r=race,q=sample(r.d),angle=r.yaw??q.ang
+let touch=!!document.getElementById('touch'),r=race,q=sample(r.d),angle=r.yaw??q.ang
 function placeCar(obj,a,x,h,yaw){
 obj.position.copy(pos(a,x,h+.06));obj.rotation.set(a.slope+(h?Math.atan(r.vy/66):0),-yaw,0,'YXZ');obj.shadow.position.y=.06-h}
 dents(vehicles[0],r.damage);placeCar(vehicles[0],q,r.x,r.jump,angle)
@@ -169,11 +169,11 @@ hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*(
 let lap=Math.min(laps,1+Math.floor(r.d/roadLength))
 hud('LAP '+lap+'/'+laps,W/2-21,49,11,Y)
 if(r.split&&r.t-r.lapStart<3)hud((lap===laps?'FINAL LAP':'LAP '+lap)+'   '+time(r.split),W/2-60,72,12)
-R(W-119,H-62,119,19,'#131229dd')
+g.save();if(touch)g.translate(-8,124-H);R(W-119,H-62,119,19,'#131229dd')
 hud('DMG '+r.damage+'%',W-110,H-49,9)
 R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
 if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
-g.save();g.translate(57,H-61);g.scale(.077,.077);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke();g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,60,0,7);g.fill();g.restore()
+g.restore();g.save();g.translate(57,touch?108:H-61);g.scale(.077,.077);g.lineWidth=36;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke();g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,60,0,7);g.fill();g.restore()
 if(r.t<.7)hud(r.t<0?Math.ceil(-r.t):'GO!',W/2-12,H*.43,38,Y)
 }
