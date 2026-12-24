@@ -48,7 +48,7 @@ function continueRace(){
  draw()
  last=performance.now()
 }
-function save(){if(circuit)localStorage.nyc3Circuit=JSON.stringify(race)}
+function save(){if(circuit)write('nyc3Circuit',JSON.stringify(race))}
 function place(){return standings(race).indexOf(race)+1}
 function update(dt){
 let r=race;r.t+=dt;if(r.t<0)return

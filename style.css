@@ -278,3 +278,11 @@ body{overscroll-behavior:none;-webkit-user-select:none}
  .finishBanner{gap:10px;padding:10px 14px}
  .finish .continue{right:auto}
 }
+
+/* Short laptop windows: keep Start race on screen without scrolling. */
+@media(min-width:761px) and (min-height:576px) and (max-height:700px) and (min-aspect-ratio:1/1){
+ .garage{gap:10px;padding:14px 20px}
+ .garage .carName{padding-bottom:7px}
+ .garage .settings{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ .garage .settings .primary{grid-column:auto}
+}

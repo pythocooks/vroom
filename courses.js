@@ -118,7 +118,7 @@ function nearbyLaunch(n,lead=0){
  return launches.find(r=>n>=r.j-lead&&n<r.j+4)
 }
 
-let mapExtent
+let mapExtent,mapLine
 function mapBounds(points){
  const x=points.map(p=>p.x),z=points.map(p=>p.z)
  const left=Math.min(...x),right=Math.max(...x),top=Math.min(...z),bottom=Math.max(...z)

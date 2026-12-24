@@ -25,9 +25,16 @@ let state,race,keys={},backAction,garageBack
 const trackName=route=>names[route%6]
 const variantName=route=>variants[Math.floor(route/6)]
 const routeLabel=route=>trackName(route)+' · '+variantName(route)
-const saved=()=>JSON.parse(localStorage.nyc3Circuit||'null')
+// Unreadable data or full storage must not take down the menu or the race loop.
+function read(key,fallback){
+ try{return JSON.parse(localStorage[key]||'null')??fallback}catch{return fallback}
+}
+function write(key,value){
+ try{localStorage[key]=value}catch{}
+}
+const saved=()=>read('nyc3Circuit',null)
 const timeKeys=['nyc7lap-','nyc3lap-','nyc']
-const times=(route,archive=0)=>JSON.parse(localStorage[timeKeys[archive]+route]||'[]')
+const times=(route,archive=0)=>read(timeKeys[archive]+route,[])
 function time(t){
  const ticks=Math.round(t*100)
  return Math.floor(ticks/6000)+':'+(Math.floor(ticks/100)%60).toString().padStart(2,'0')+'.'+String(ticks%100).padStart(2,'0')
@@ -214,7 +221,7 @@ function garage(){
 function soundButtons(){
  return row(...['Music','Effects'].map(k=>{
   const b=button('',()=>{
-    localStorage[k]=localStorage[k]==='off'?'on':'off'
+    write(k,localStorage[k]==='off'?'on':'off')
     label()
   })
   function label(){b.textContent=k+' '+(localStorage[k]==='off'?'off':'on')}
@@ -225,7 +232,7 @@ function soundButtons(){
 function setAutoGas(enabled){
  if(autoGas===enabled)return
  autoGas=enabled
- localStorage.nycAutoGas=enabled?'on':'off'
+ write('nycAutoGas',enabled?'on':'off')
  ui.querySelectorAll('.autoGas').forEach(showThrottle)
 }
 function showThrottle(b){
@@ -296,9 +303,9 @@ function finish(){
   e.preventDefault()
   const name=field.value.trim().toUpperCase().slice(0,12)
   if(!name){field.value='';field.reportValidity();return}
-  localStorage.nycDriver=name
+  write('nycDriver',name)
   table.push([race.t,car,manual,name])
-  localStorage[timeKeys[0]+race.id]=JSON.stringify(table.sort((a,b)=>a[0]-b[0]).slice(0,10))
+  write(timeKeys[0]+race.id,JSON.stringify(table.sort((a,b)=>a[0]-b[0]).slice(0,10)))
   results()
  }
  box.append(text(routeLabel(race.id)+' · Finish #'+place()),form)

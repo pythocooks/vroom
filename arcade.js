@@ -14,7 +14,7 @@ function unlock(){
   }
  }
  if(!audioOwner){
-  localStorage.nycAudioOwner=audioId
+  write('nycAudioOwner',audioId)
   audioOwner=true
  }
  if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume()
@@ -137,7 +137,9 @@ function explode(r,driver){
 function respawn(r,driver){
  // Resolve the saved place against the live order, not the old car's identity.
  const running=standings(r).filter(other=>!other.wreck)
- const target=running[Math.min(driver.wreck.rank,running.length)-1]
+ const ranked=running[Math.min(driver.wreck.rank,running.length)-1]
+ // A rival past the finish line is no longer on course. Restart on the spot.
+ const target=ranked?.finishedAt==null?ranked:undefined
  const max=speeds[car]*.447
  const speed=target ? (target===r?r.v*.447:target.speed) : max*.6
  const oldLap=Math.floor(driver.d/roadLength)
@@ -217,23 +219,29 @@ function traffic(r,dt){
   contacts(r,b,dt)
   if(b.wreck||r.t<b.safeUntil)continue
   if(!r.wreck&&!(r.t<r.safeUntil)&&Math.abs(r.jump-(b.jump||0))<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
-   r.x=b.x+(r.x>b.x?2.3:-2.3);b.speed*=.82;b.damage=Math.min(100,(b.damage||0)+12);crash(r,9)
+   r.x=Math.max(-14.45,Math.min(14.45,b.x+(r.x>b.x?2.3:-2.3)));b.speed*=.82;b.damage=Math.min(100,(b.damage||0)+12);crash(r,9)
    if(b.damage>=100)explode(r,b)
   }
  }
 }
+// Source parts stay out of the scene, so only the baked mesh is traversed.
+function partsOf(obj){
+ if(!obj.parts){
+  obj.parts=obj.children.filter(o=>o!==obj.shadow)
+  obj.remove(...obj.parts)
+ }
+ return obj.parts
+}
 function dents(obj,damage){
  if(obj.wear===damage)return
  obj.wear=damage
- if(obj.batch)obj.remove(obj.batch)
- for(let o of obj.children){
-  if(o===obj.shadow)continue
-  o.rest??=o.position.clone()
+ for(let o of partsOf(obj)){
+  o.rest??=o.position.clone();o.tilt??=o.rotation.z
   let p=o.rest,f=damage/100
   o.position.copy(p)
   if(Math.abs(p.z)>1.62&&p.y>.24){
    o.position.z*=1-f*(p.x>0?.13:.066)
-   o.position.y-=f*(.12+p.x*.135);o.rotation.z=-f*.18
+   o.position.y-=f*(.12+p.x*.135);o.rotation.z=o.tilt-f*.18
   }
   if(o.geometry===cube&&o.scale.z>3){
    o.geometry=cube.clone();o.original=o.geometry.attributes.position.array.slice()
@@ -254,9 +262,8 @@ const paintMaterial=new T.MeshLambertMaterial({vertexColors:true})
 function bake(obj){
  let positions=[],normals=[],colors=[],indices=[]
  obj.lamps=[];obj.lit=false
- for(let part of obj.children){
-  if(part===obj.shadow)continue
-  part.visible=false;part.updateMatrix()
+ for(let part of partsOf(obj)){
+  part.updateMatrix()
   let geo=part.geometry,base=positions.length/3
   if(part.tail)obj.lamps.push([base,geo.attributes.position.count,part.material.color])
   let m=new T.Matrix3().getNormalMatrix(part.matrix),v=V()
@@ -274,7 +281,7 @@ function bake(obj){
  for(let [key,data] of Object.entries({position:positions,normal:normals,color:colors}))
   geometry.setAttribute(key,new T.Float32BufferAttribute(data,3))
  geometry.setIndex(indices)
- obj.batch?.geometry.dispose()
+ if(obj.batch){obj.remove(obj.batch);obj.batch.geometry.dispose()}
  obj.batch=new T.Mesh(geometry,paintMaterial);obj.add(obj.batch)
 }
 // The baked car keeps a single draw call. Only change its lamp vertices.

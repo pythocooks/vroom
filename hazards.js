@@ -5,7 +5,7 @@ function hazards(){
   let d=roadLength*(race.id>=12?1-station/N:station/N)
   let x=lane*direction(),q=sample(d),obj=new T.Group()
   obj.position.copy(pos(q,x,.04));obj.rotation.set(q.slope,-q.ang,0,'YXZ')
-  scene.add(obj)
+  movers.add(obj)
   const part=(k,x,y,w,h,z)=>block(obj,k,x,y,0,w,h,z)
   if(type==0){
    part('#ff5622',0,.68,5,1.36,.8)

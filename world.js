@@ -2,7 +2,7 @@ const c=document.getElementById('c')
 const T=THREE,V=(...v)=>new T.Vector3(...v),renderer=new T.WebGLRenderer({antialias:!navigator.maxTouchPoints,preserveDrawingBuffer:false}),view=renderer.domElement
 view.style.imageRendering='auto';view.style.display='none';document.body.insertBefore(view,c)
 const cam=new T.PerspectiveCamera(65,1,.15,1500),cube=new T.BoxGeometry(),materials={}
-let scene,path,vehicles,meshData,roadLength
+let scene,path,vehicles,meshData,roadLength,movers,builtRoute
 function mat(k){return materials[k]??=new T.MeshLambertMaterial({color:k})}
 function block(parent,k,x,y,z,w,h,d){
 let o=new T.Mesh(cube,mat(k));o.position.set(x,y,z);o.scale.set(w,h,d);parent.add(o);return o}
@@ -76,29 +76,40 @@ function sample(d){
 let n=d/roadLength*N,j=Math.floor(n),t=n-j,a=path[(j%N+N)%N],b=path[((j+1)%N+N)%N]
 return {p:a.p.clone().lerp(b.p,t),ang:a.ang+wrap(b.ang-a.ang)*t,slope:a.slope+(b.slope-a.slope)*t}}
 function pos(q,x=0,y=0){return q.p.clone().add(V(Math.cos(q.ang)*x,y,Math.sin(q.ang)*x))}
-const courseLengths=[]
 function miles(meters){return (Math.max(0,meters)/1609.344).toFixed(2)+' mi'}
-function lapLength(route){
- const i=route%6
- return courseLengths[i]??=courseCurve(i).getLength()
-}
+const lapLength=route=>planFor(route%6).length
+function release(root){
+root.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
+// Restarting a route keeps its scenery. Only cars, hazards and debris are new.
 function build(){
-if(scene){scene.background?.dispose?.();scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry&&o.geometry!==cube)o.geometry.dispose()})}
+if(builtRoute===race.id){release(movers);scene.remove(movers)}
+else buildCourse()
 debris=null
+movers=new T.Group();scene.add(movers)
+vehicles=[vehicle(car,colors[paint]),...race.bots.map(b=>vehicle((car+b.i+1)%8,colors[(paint+b.i+1)%6]))];movers.add(...vehicles)
+hazards()
+}
+function buildCourse(){
+if(scene){scene.background?.dispose?.();release(scene)}
 scene=new T.Scene();lights(scene)
 let i=race.id%6,skyColor=['#ffa887','#86d6fc','#633d86','#ffd6ad','#1d2e59','#ff9979'][i]
 scene.background=skyline(i,skyColor);scene.fog=new T.FogExp2(skyColor,.0032)
 const curve=courseCurve(race.id)
 roadLength=curve.getLength()
 path=Array.from({length:N},(_,j)=>{let p=curve.getPointAt(j/N),v=curve.getTangentAt(j/N);return {p,ang:Math.atan2(v.x,-v.z),slope:Math.asin(v.y)}})
-mapExtent=mapBounds(path.map(q=>q.p));setLaunches()
-meshData=[];let dummy=new T.Object3D()
+mapExtent=mapBounds(path.map(q=>q.p));mapLine=new Path2D();path.forEach(a=>mapLine.lineTo(a.p.x,a.p.z));mapLine.closePath();setLaunches()
+meshData=[];let dummy=new T.Object3D(),tints={}
+const tint=k=>tints[k]??=new T.Color(k)
 function box(q,x,y,w,h,d,k,tilt=0,roll=0){
-dummy.position.copy(pos(q,x,y));dummy.rotation.set(tilt,-q.ang,roll,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();meshData.push([dummy.matrix.clone(),new T.Color(k)])}
+dummy.position.copy(pos(q,x,y));dummy.rotation.set(tilt,-q.ang,roll,'YXZ');dummy.scale.set(w,h,d);dummy.updateMatrix();meshData.push([dummy.matrix.clone(),tint(k)])}
 let vertices=[],shades=[]
 function strip(a,b,l,r,y,k,y2=y){
-let v=[pos(a,l,y),pos(a,r,y),pos(b,r,y2),pos(b,l,y2)],col=new T.Color(k)
-for(let j of [0,1,2,0,2,3]){vertices.push(...v[j].toArray());shades.push(...col.toArray())}}
+const {r:red,g:green,b:blue}=tint(k)
+const point=(q,cos,sin,x,h)=>vertices.push(q.p.x+cos*x,q.p.y+h,q.p.z+sin*x)
+const ca=Math.cos(a.ang),sa=Math.sin(a.ang),cb=Math.cos(b.ang),sb=Math.sin(b.ang)
+point(a,ca,sa,l,y);point(a,ca,sa,r,y);point(b,cb,sb,r,y2)
+point(a,ca,sa,l,y);point(b,cb,sb,r,y2);point(b,cb,sb,l,y2)
+for(let j=0;j<6;j++)shades.push(red,green,blue)}
 seed=i+1
 decorate(i,box,strip)
 for(let j=0;j<250;j++){let a=rnd()*6.28,h=40+rnd()*175;box({p:V(850*Math.cos(a),0,850*Math.sin(a)),ang:a},0,h/2-30,29,h,33,'#554669')}
@@ -107,8 +118,8 @@ for(let start=0;start<meshData.length;start+=240){
 let group=meshData.slice(start,start+240),batch=new T.InstancedMesh(cube,mat('#ffffff'),group.length)
 group.forEach(([m,k],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,k)});batch.computeBoundingSphere();scene.add(batch)}
 meshData=null
-vehicles=[vehicle(car,colors[paint]),...race.bots.map(b=>vehicle((car+b.i+1)%8,colors[(paint+b.i+1)%6]))];scene.add(...vehicles)
-addRamps();hazards()
+addRamps()
+builtRoute=race.id
 }
 function resizeView(){
 renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
@@ -245,7 +256,7 @@ function drawBlasts(r){
  if(!debris){
   debris=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),blastMaterial,6*90)
   debris.frustumCulled=false
-  scene.add(debris)
+  movers.add(debris)
  }
  let count=0
  for(const driver of cars){
@@ -339,7 +350,7 @@ if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud((manual?'M':'A')+r.gear,W-37,H-16,18,Y)
 g.restore()}
 g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=(narrow?41:78)/mapExtent.size
-g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.beginPath();path.forEach(a=>g.lineTo(a.p.x,a.p.z));g.closePath();g.stroke()
+g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.stroke(mapLine)
 for(let b of r.bots){
  const {p}=path[Math.floor(b.d/roadLength*N)%N]
  g.fillStyle='#a086ff'
