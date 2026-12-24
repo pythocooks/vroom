@@ -24,6 +24,14 @@ with sync_playwright() as p:
       selectedRoute=2;start()
       check(scene!==course,'new route builds a new course')
 
+      // Rivals must roll forward off the grid, never slide sideways into a lane.
+      race.t=0
+      for(let i=0;i<60;i++){
+        const grid=race.bots.map(b=>[b.x,b.d])
+        update(.016)
+        race.bots.forEach((b,j)=>check(Math.abs(b.x-grid[j][0])<=(b.d-grid[j][1])*.3,'rival slid sideways'))
+      }
+
       // Last on the road, with every rival already home.
       const r=race
       obstacles=[]

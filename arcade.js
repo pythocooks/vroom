@@ -204,8 +204,10 @@ function traffic(r,dt){
   }
   if(!r.wreck&&lead<0&&lead>-32&&Math.abs(lane-r.x)<2.65)lane=r.x+(r.x>0?-3.6:3.6)
   if(isSpinning(r,b)){target*=.4;lane=b.x}
-  b.x+=Math.max(-8*dt,Math.min(8*dt,Math.max(-12,Math.min(12,lane))-b.x))
   b.speed??=0
+  // Steering needs forward motion, so cars pull off the grid before changing lanes.
+  const sway=Math.min(8,b.speed*.25)*dt
+  b.x+=Math.max(-sway,Math.min(sway,Math.max(-12,Math.min(12,lane))-b.x))
   b.braking=target<b.speed-2
   b.speed+=Math.max(-16*dt,Math.min((10+b.i)*dt,target-b.speed))
   let prevLap=Math.floor(b.d/roadLength)
