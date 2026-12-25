@@ -217,6 +217,7 @@ function traffic(r,dt){
   b.braking=target<b.speed-2
   b.speed+=Math.max(-16*dt,Math.min((10+b.i)*dt,target-b.speed))
   let prevLap=Math.floor(b.d/roadLength)
+  b.travel=(b.travel||0)+dt*b.speed
   b.d+=dt*b.speed
   if(b.d>=laps*roadLength){
    b.finishedAt=r.t-(b.d-laps*roadLength)/Math.max(1,b.speed)

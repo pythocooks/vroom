@@ -44,19 +44,36 @@ with sync_playwright() as p:
         keys={arrowleft:input<0,arrowright:input>0}
         for(let j=0;j<24;j++)update(.016)
         draw()
-        if(!vehicles[0].frontWheels.every(w=>Math.abs(w.rotation.y+.51*input)<.04))
+        if(!vehicles.every(v=>v.wheels.every(w=>w.rotation.x<0)))throw Error('stationary wheels')
+        if(!vehicles[0].frontWheels.every(w=>Math.abs(w.rotation.y+.77*input)<.04))
           throw Error('wheel direction or centering')
         if(!vehicles.slice(1).some(v=>v.frontWheels[0].rotation.y))
           throw Error('rival steering')
       }
+      keys={arrowdown:true}
+      for(let j=0;j<120;j++)update(.016)
+      draw()
+      const stopped=vehicles[0].wheels.map(w=>w.rotation.x)
+      update(.016)
+      draw()
+      if(race.v!==0||vehicles[0].wheels.some((w,i)=>w.rotation.x!==stopped[i]))
+        throw Error('wheels move when stopped')
+      keys={}
       for(let i=0;i<8;i++){
         const v=vehicle(i,colors[6],true)
         function check(condition,msg){if(!condition)throw Error(cars[i]+': '+msg)}
         dents(v,0)
-        check(v.frontWheels.length===2,'front axle')
+        check(v.wheels.length===4 && v.frontWheels.length===2,'axles')
+        rollWheels(v,v.tireRadius*Math.PI/2)
+        for(const w of v.wheels)check(Math.abs(w.rotation.x+Math.PI/2)<1e-6,'quarter turn')
         for(const input of [-1,1,0]){
           steerWheels(v,input)
-          check(v.frontWheels.every(w=>w.batch && w.rotation.y===-.51*input),'wheel turn')
+          check(v.frontWheels.every(w=>w.batch && w.rotation.y===-.77*input),'wheel turn')
+          for(const w of v.wheels){
+            const axis=V(1,0,0).applyQuaternion(w.quaternion)
+            const yaw=v.frontWheels.includes(w)?-.77*input:0
+            check(axis.distanceTo(V(Math.cos(yaw),0,-Math.sin(yaw)))<1e-6,'axle wobble')
+          }
         }
         check(v.lightRanges.length===2 && v.beacons.length===2,'roof bar')
         const rgb=v.batch.geometry.attributes.color

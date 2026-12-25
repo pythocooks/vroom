@@ -31,8 +31,20 @@ const widths=designs.map(d=>d.w),lengths=designs.map(d=>d.l)
 function modelOf(r,b){return b===r?r.car:(r.car+b.i+1)%8}
 // Positive steering points right in road space. Cars face local -Z.
 function steerWheels(obj,input){
- const angle=-.51*Math.max(-1,Math.min(1,input))
- for(const wheel of obj.frontWheels)wheel.rotation.y=angle
+ const lock=Math.max(-1,Math.min(1,input))
+ // Make small drag inputs legible and reach 44 degrees at full lock.
+ const angle=-.77*lock*(1+.32*(1-Math.abs(lock)))
+ for(const wheel of obj.frontWheels){
+  wheel.rotation.y=angle
+  // Keep the rim clear of the flat body panels at high steering angles.
+  wheel.position.x=wheel.hubX+Math.sign(wheel.hubX)*.1*angle*angle
+ }
+}
+function rollWheels(obj,meters){
+ // Roll around local X after steering around Y. Use distance, so redrawing
+ // a paused frame or restoring a circuit doesn't advance the wheels.
+ const angle=-(meters/obj.tireRadius)%(2*Math.PI)
+ for(const wheel of obj.wheels)wheel.rotation.x=angle
 }
 function vehicle(i,paint,patrol=false){
  if(patrol)paint=patrolBlue
@@ -51,7 +63,8 @@ function vehicle(i,paint,patrol=false){
   return [t,a[1]+(b[1]-a[1])*u,a[2]+(b[2]-a[2])*u]
  }
  // Merge flat panels by tint before the final vehicle bake.
- obj.frontWheels=[]
+ obj.wheels=[];obj.frontWheels=[]
+ obj.tireRadius=i===1?.38:i>=4?.351:.348
  const panels=new Map()
  function face(k,points,out){
   if(!panels.has(k))panels.set(k,[])
@@ -155,7 +168,7 @@ function vehicle(i,paint,patrol=false){
   }
   // Axle locations and tire widths are shared with the ramp contact test.
   for(const end of sides){
-   const d=end*z*.624,R=i===1?.38:i>=4?.351:.348
+   const d=end*z*.624,R=obj.tireRadius
    const x=s*w
    disc('#090b16',x*.885,R,d,R+.045,.278)
    const tireStart=obj.children.length
@@ -172,19 +185,32 @@ function vehicle(i,paint,patrol=false){
    }
    disc(steel,x+s*.105,R,d,.073,.024,'x',10)
    disc(i>=4?amber:metal,x+s*.12,R,d,.036,.012,'x',8)
-   if(end<0){
-    // Leave the wheel arch on the body. Pivot the whole tire and rim at the hub.
-    const wheel=new T.Group()
-    wheel.position.set(s*(w-.105),R,d)
-    for(const part of obj.children.slice(tireStart)){
-     part.position.sub(wheel.position)
-     wheel.add(part)
-    }
-    bake(wheel)
-    wheel.fixture=true
-    obj.frontWheels.push(wheel)
-    obj.add(wheel)
+   // Shallow tread bars remain visible when a turned tire faces the camera.
+   for(let j=0;j<16;j++){
+    const a=(j+.5)*Math.PI/8
+    const tread=box('#292d3e',s*(w-.105),R+R*.98*Math.cos(a),d+R*.98*Math.sin(a),.309,.009,.046)
+    tread.rotation.x=a
    }
+   // Asymmetric sidewall marks reveal rotation even on evenly spaced spokes.
+   for(const a of [.32,.61]){
+    const r=(R+rim+.015)/2
+    const mark=box('#e5e0ca',x+s*.068,R+r*Math.cos(a),d+r*Math.sin(a),.012,.031,.064)
+    mark.rotation.x=a
+   }
+   // The stationary arch stays with the body, both axles turn at their hubs.
+   const wheel=new T.Group()
+   wheel.rotation.order='YXZ'
+   wheel.hubX=s*(w-.105)
+   wheel.position.set(wheel.hubX,R,d)
+   for(const part of obj.children.slice(tireStart)){
+    part.position.sub(wheel.position)
+    wheel.add(part)
+   }
+   bake(wheel)
+   wheel.fixture=true
+   obj.wheels.push(wheel)
+   if(end<0)obj.frontWheels.push(wheel)
+   obj.add(wheel)
   }
  }
  const lamp=(x,y,width,height,angle=0,depth=.046)=>{

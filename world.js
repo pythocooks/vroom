@@ -140,6 +140,7 @@ r.drift??=0
 r.drift+=(tail-r.drift)*(1-Math.exp(-dt*grip))
 let heading=wrap(r.slide-q.ang)
 
+r.travel=(r.travel||0)+dt*speed
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
 rideRamp(r,r,dt,speed,wrap(r.yaw+(r.drift||0)-q.ang))
@@ -247,6 +248,7 @@ function placeCar(obj,b,a,yaw,braking){
  if(!obj.visible)return
  dents(obj,b.damage||0)
  steerWheels(obj,b.steering||0)
+ rollWheels(obj,b.travel||0)
  brakeLights(obj,braking)
  flashLightbar(obj,r.t)
  const spin=spinAngle(r,b),h=(b.jump||0)+bumpHeight(r,b)

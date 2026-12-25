@@ -45,11 +45,12 @@ function drawFinish(){
  const d=roadLength*laps+13*t
  const lateral=x*(1-slide)
  const q=sample(d)
- function coast(driver,obj,point,lane){
+ function coast(driver,obj,point,lane,travel=13*t){
   obj.visible=true
   dents(obj,driver.damage||0)
   const curve=wrap(sample(d+12).ang-q.ang)
   steerWheels(obj,(driver.steering||0)*(1-slide)+curve*slide)
+  rollWheels(obj,(driver.travel||0)+travel)
   brakeLights(obj,false)
   flashLightbar(obj,race.t+t)
   obj.shadow.position.y=.06
@@ -62,7 +63,7 @@ function drawFinish(){
   const spread=smooth(t/1.7)
   const lane=a.x+(a.lane-a.x)*spread+Math.sin(t*1.45+j)*.55*spread
   const gap=a.start-(a.start+a.distance)*spread+1.7*Math.sin(t*1.2+j)*spread
-  coast(b,vehicles[j+1],sample(d+gap),lane)
+  coast(b,vehicles[j+1],sample(d+gap),lane,13*t+gap-a.start)
  })
  const portrait=cam.aspect<.94
  const reach=portrait?10.8:7.45
