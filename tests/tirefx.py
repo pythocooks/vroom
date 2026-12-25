@@ -22,6 +22,12 @@ with sync_playwright() as p:
       const {marks,smoke,samples}=tireEffects
       step()
       check(!marks.visible&&!smoke.visible,'straight')
+      race.steering=.1
+      tireContact(race,race)
+      race.t+=.03;race.d+=1
+      tireContact(race,race)
+      check(!samples.length,'gentle steering leaves the road clean')
+      race.steering=0
       keys.arrowright=true
       step()
       check(marks.visible&&smoke.visible,'turn')

@@ -1,7 +1,7 @@
 // Two shared batches for the whole field. Sample by simulation time so a
 // slow frame can contain several curved segments and pausing freezes the fade.
-const markLife=1.35,smokeLife=.52
-const tireSamples=384 // 6 cars x 40 samples/s x 1.35s, plus headroom
+const markLife=.9,smokeLife=.3
+const tireSamples=256 // 6 cars x 40 samples/s x .9s, plus headroom
 let tireEffects
 function tireMaterial(smoke){
  const canvas=document.createElement('canvas')
@@ -46,14 +46,14 @@ function tireBatch(material,capacity){
  return mesh
 }
 function resetTireEffects(){
- tireEffects={marks:tireBatch(rubber,tireSamples*2),smoke:tireBatch(vapor,1080),
+ tireEffects={marks:tireBatch(rubber,tireSamples*2),smoke:tireBatch(vapor,720),
   samples:[],last:new WeakMap(),next:0}
 }
 function tireContact(r,b){
  const fx=tireEffects,player=b===r,speed=player?r.v*.447:b.speed
  const turn=isSpinning(r,b)?1:Math.abs(b.steering||0)
  if(b.wreck||b.finishedAt!=null||b.jump>0||b.onRamp||bumpHeight(r,b)>.04||
-    !(speed>1)||turn<.018||(!player&&Math.abs(gap(b.d,r.d))>125)){
+    !(speed>1)||turn<.12||(!player&&Math.abs(gap(b.d,r.d))>125)){
   fx.last.delete(b)
   return
  }
@@ -67,7 +67,8 @@ function tireContact(r,b){
  point.x-=s*axle;point.z+=c*axle
  // Project the rear axle back down to the road on hills.
  point.y=sample(b.d-axle*Math.cos(yaw-q.ang)).p.y+.064
- const power=Math.min(1,.25+turn*.84)*Math.min(1,speed/9)*(player?1:.62)
+ // Build up from nothing, so gentle steering leaves the road clean.
+ const power=Math.min(1,(turn-.12)/.6)*Math.min(1,speed/9)*(player?1:.62)
  const contact={point,c,s,track,at:r.t,power}
  fx.last.set(b,contact)
  if(!prev||r.t-prev.at>.1||prev.point.distanceToSquared(point)>36)return
@@ -82,7 +83,7 @@ function drawTireEffects(now){
  smokeRight.set(1,0,0).applyQuaternion(cam.quaternion)
  smokeUp.set(0,1,0).applyQuaternion(cam.quaternion)
  function edge(p,side,start,reverse){
-  const alpha=p.power*.92*Math.max(0,Math.min(1,(markLife-now+p.at)/.85))
+  const alpha=p.power*.42*Math.max(0,Math.min(1,(markLife-now+p.at)/.6))
   for(let j=0;j<2;j++){
    const offset=side*p.track+(j===reverse?-.17:.17)
    road.position.setXYZ(start+j,p.point.x+p.c*offset,p.point.y,p.point.z+p.s*offset)
@@ -101,17 +102,17 @@ function drawTireEffects(now){
    if(age>=smokeLife)continue
    const distance=to.point.distanceTo(from.point)
    const steps=Math.min(5,Math.max(1,Math.ceil(distance/.56)))
-   const density=Math.min(.48,.88*distance/steps)
+   const density=Math.min(.26,.48*distance/steps)
    for(let k=0;k<steps;k++){
     const f=k/steps
     const t=(age+f*(to.at-from.at))/smokeLife
     if(t>=1||n>=cloud.position.count)break
     const noise=Math.sin(i*23+side*7+k*13)
-    const spread=side*(to.track+.68*t)+noise*.17
+    const spread=side*(to.track+.3*t)+noise*.1
     const x=to.point.x+to.c*spread+f*(from.point.x-to.point.x)
     const z=to.point.z+to.s*spread+f*(from.point.z-to.point.z)
-    const radius=(.52+1.45*t)*(.8+.34*to.power+noise*.22)
-    const y=to.point.y+radius*.54+t*.42+f*(from.point.y-to.point.y)
+    const radius=(.34+.7*t)*(.8+.34*to.power+noise*.22)
+    const y=to.point.y+radius*.54+t*.25+f*(from.point.y-to.point.y)
     for(let j=0;j<4;j++){
      const u=(j===1||j===2?1:-1)*radius,v=(j<2?-1:1)*radius*.68
      cloud.position.setXYZ(n,x+u*smokeRight.x+v*smokeUp.x,y+u*smokeRight.y+v*smokeUp.y,z+u*smokeRight.z+v*smokeUp.z)
