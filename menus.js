@@ -82,6 +82,8 @@ function panel(title,goBack,cls='',subtitle=''){
 function focusButton(el){
  if(el)el.focus({preventScroll:true})
 }
+const revision=document.querySelector('meta[name="build"]')?.content
+const buildLabel=/^[0-9a-f]{6}$/.test(revision)?'Build '+revision:revision==='offline'?'Offline build':'Local build'
 function home(){
  setScreen('home')
  const logo=element('h1','logo',element('span','','NYC'),element('span','','Overdrive'))
@@ -94,7 +96,7 @@ function home(){
    if(e.pointerType==='mouse'&&e.target.tagName==='BUTTON')focusButton(e.target)
  })
  ui.append(element('div','front',logo,nav))
- ui.append(element('footer','',element('span','','6 tracks  /  24 routes  /  8 cars'),
+ ui.append(element('footer','',element('span','build',buildLabel),
    element('span','',touchDevice?'Tap to select':'↑ ↓ Select   ·   Enter Confirm')))
  focusButton(nav.firstChild)
 }

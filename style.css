@@ -56,6 +56,7 @@ nav button{
 nav button:after{content:'»';color:#aca4ca}
 nav button:focus,nav:not(:focus-within) button:first-child{color:var(--ink);background:var(--gold)}
 nav button:focus:after,nav:not(:focus-within) button:first-child:after{color:inherit}
+footer .build{text-transform:none}
 footer{
  position:absolute;bottom:max(3%,var(--bottom));left:max(7%,var(--side));right:max(7%,var(--side));
  display:flex;justify-content:space-between;white-space:pre;text-transform:uppercase;
@@ -167,7 +168,8 @@ input{display:block;width:100%;margin:8px 0 18px;padding:12px;font-size:18px;use
  .logo{font-size:min(9vw,14vh)}
  nav{gap:1.2vh;width:min(40vw,330px)}
  nav button{min-height:clamp(34px,10vh,50px);font-size:19px}
- footer{display:none}
+ footer{left:auto;justify-content:flex-end;font-size:10px;text-shadow:0 1px 4px #000}
+ footer span:last-child{display:none}
  section{padding:10px 14px;gap:8px}
  .bar h1{font-size:27px}
  .bar .back,.variants button{min-height:35px;padding:4px 10px}

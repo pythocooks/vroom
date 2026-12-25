@@ -1,25 +1,29 @@
+---
+layout: null
+---
 <!doctype html>
 <html lang="en">
 <head>
+<meta name="build" content="{{ site.github.build_revision | slice: 0, 6 }}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>NYC Overdrive</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v={{ site.github.build_revision }}">
 </head>
 <body>
 <canvas id="c" aria-hidden="true"></canvas>
 <main id="ui"></main>
-<script src="three.js"></script>
-<script src="courses.js?v=15"></script>
-<script src="world.js?v=15"></script>
-<script src="roadside.js?v=15"></script>
-<script src="police.js?v=15"></script>
-<script src="vehicles.js?v=15"></script>
-<script src="hazards.js?v=15"></script>
-<script src="arcade.js?v=15"></script>
-<script src="menus.js?v=15"></script>
-<script src="showroom.js?v=15"></script>
-<script src="finish.js?v=15"></script>
-<script src="game.js?v=15"></script>
+<script src="three.js?v={{ site.github.build_revision }}"></script>
+<script src="courses.js?v={{ site.github.build_revision }}"></script>
+<script src="world.js?v={{ site.github.build_revision }}"></script>
+<script src="roadside.js?v={{ site.github.build_revision }}"></script>
+<script src="police.js?v={{ site.github.build_revision }}"></script>
+<script src="vehicles.js?v={{ site.github.build_revision }}"></script>
+<script src="hazards.js?v={{ site.github.build_revision }}"></script>
+<script src="arcade.js?v={{ site.github.build_revision }}"></script>
+<script src="menus.js?v={{ site.github.build_revision }}"></script>
+<script src="showroom.js?v={{ site.github.build_revision }}"></script>
+<script src="finish.js?v={{ site.github.build_revision }}"></script>
+<script src="game.js?v={{ site.github.build_revision }}"></script>
 </body>
 </html>

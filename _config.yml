@@ -1,0 +1,3 @@
+# GitHub Pages supplies site.github.build_revision when rendering index.html.
+exclude:
+  - tests
