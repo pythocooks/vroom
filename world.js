@@ -299,23 +299,23 @@ g.clearRect(0,0,W,H)
 function hud(text,x,y,size,k=F){g.font='italic 900 '+size+'px Arial';g.fillStyle=D;g.fillText(text,x+1,y+1);g.fillStyle=k;g.fillText(text,x,y)}
 let lap=Math.min(laps,1+Math.floor(r.d/roadLength))
 let narrow=W<330
-if(narrow){
- let x=Math.min(W-35,138)
- R(2,5,x-2,33,'#101127de')
- hud('#'+place()+'/6',6,19,13,Y);hud('LAP '+lap+'/3',38,18,8)
- hud(time(Math.max(0,r.t)),x-38,18,8)
- hud(trackName(race.id).toUpperCase(),6,30,7)
- R(5,34,x-9,2,'#635579');R(5,34,(x-9)*(r.d%roadLength)/roadLength,2,Y)
- if(!r.wreck&&r.split&&r.t-r.lapStart<3)hud('LAP TIME  '+time(r.split),W/2-35,106,8)
-}else{
-R(0,8,125,36,'#101127dc');hud('#'+place()+'/6',9,29,21,Y);hud(trackName(race.id).toUpperCase(),9,40,9)
-hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*(r.d%roadLength)/roadLength,3,Y)
-
-hud('LAP '+lap+'/'+laps,W/2-21,49,11,Y)
-if(!r.wreck&&r.split&&r.t-r.lapStart<3)hud((lap===laps?'FINAL LAP':'LAP '+lap)+'   '+time(r.split),W/2-60,72,12)
-if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
+// Position, time and lap share one box, as wide as the distance label below it.
+{
+ const k=narrow?1:1.3,x=narrow?5:14,y=narrow?5:8,rank='#'+place()
+ R(x,y,52*k,48*k,'#101127de')
+ hud(rank,x+4*k,y+19*k,22*k,Y)
+ const after=g.measureText(rank).width
+ hud('/'+(r.bots.length+1),x+5*k+after,y+19*k,10*k)
+ hud(time(Math.max(0,r.t)),x+4*k,y+31.5*k,11*k)
+ hud('LAP '+lap+'/'+laps,x+4*k,y+40.5*k,7.5*k)
+ R(x+4*k,y+43.5*k,44*k,2*k,'#635579');R(x+4*k,y+43.5*k,44*k*(r.d%roadLength)/roadLength,2*k,Y)
 }
-g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=(narrow?41:78)/mapExtent.size
+if(!r.wreck&&r.split&&r.t-r.lapStart<3){
+ if(narrow)hud('LAP TIME  '+time(r.split),W/2-35,126,8)
+ else hud((lap===laps?'FINAL LAP':'LAP '+lap)+'   '+time(r.split),W/2-60,72,12)
+}
+if(!narrow&&shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
+g.save();g.translate(narrow?31:57,narrow?78:touch?116:H-61);let scale=(narrow?41:78)/mapExtent.size
 g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.stroke(mapLine)
 for(let b of r.bots){
  const {p}=path[Math.floor(b.d/roadLength*N)%N]
@@ -324,7 +324,7 @@ for(let b of r.bots){
 }
 g.fillStyle='#ff2353';g.beginPath();g.arc(q.p.x,q.p.z,mapExtent.size*.065,0,7);g.fill();g.restore()
 g.save()
-const mapX=narrow?31:57,mapY=narrow?99:touch?159:H-14
+const mapX=narrow?31:57,mapY=narrow?109:touch?167:H-14
 g.textAlign='center'
 R(mapX-(narrow?26:43),mapY-(narrow?7:10),narrow?52:86,narrow?10:15,'#101127df')
 hud(miles(laps*roadLength-r.d).toUpperCase()+' LEFT',mapX,mapY,narrow?6.6:10,Y)
@@ -333,7 +333,7 @@ if(r.wreck){
  const left=Math.ceil(Math.max(0,recoverySeconds-(r.t-r.wreck.at)))
  g.save()
  g.textAlign='center'
- const y=narrow?125:87
+ const y=narrow?137:87
  R(W/2-61,y-17,122,38,'#121125ee')
  hud('WRECKED',W/2,y,16,'#ff7251')
  hud('RESPAWN IN '+left,W/2,y+14,10,Y)
