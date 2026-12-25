@@ -39,6 +39,7 @@ function endFinish(){
 }
 function drawFinish(){
  const {t,side,x,actors}=finishShot
+ drawRoadside(race.t+t)
  const smooth=n=>{const u=Math.max(0,Math.min(1,n));return u*u*(3-2*u)}
  const slide=smooth(t/1.85),orbit=Math.PI*smooth(t/1.22)
  const d=roadLength*laps+13*t

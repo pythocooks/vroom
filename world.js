@@ -26,6 +26,7 @@ movers=new T.Group();scene.add(movers)
 vehicles=[race,...race.bots].map((driver,index)=>
  vehicle(modelOf(race,driver),colors[(race.paint+index)%colors.length],index===0&&race.police))
 movers.add(...vehicles)
+resetRoadside()
 hazards()
 }
 function buildCourse(){
@@ -50,6 +51,7 @@ point(a,ca,sa,l,y);point(a,ca,sa,r,y);point(b,cb,sb,r,y2)
 point(a,ca,sa,l,y);point(b,cb,sb,r,y2);point(b,cb,sb,l,y2)
 for(let j=0;j<6;j++)shades.push(red,green,blue)}
 seed=i+1
+beginRoadside()
 decorate(i,box,strip)
 for(let j=0;j<250;j++){let a=rnd()*6.28,h=40+rnd()*175;box({p:V(850*Math.cos(a),0,850*Math.sin(a)),ang:a},0,h/2-30,29,h,33,'#554669')}
 let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new T.Float32BufferAttribute(shades,3));scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
@@ -140,7 +142,6 @@ let heading=wrap(r.slide-q.ang)
 
 r.d+=dt*speed*Math.max(.08,Math.cos(heading))
 r.x+=dt*speed*Math.sin(heading)
-if(Math.abs(r.x)>14.45){let sign=Math.sign(r.x);r.x=sign*14.45;r.yaw=q.ang-sign*.12;r.slide=r.yaw;r.drift=0;crash(r,15)}
 rideRamp(r,r,dt,speed,wrap(r.yaw+(r.drift||0)-q.ang))
 traffic(r,dt)
 }
@@ -239,6 +240,7 @@ function drawBlasts(r){
  if(debris.instanceColor)debris.instanceColor.needsUpdate=true
 }
 function draw(){
+drawRoadside(race.t)
 let touch=!!document.getElementById('touch'),r=race,q=sample(r.d),angle=r.yaw??q.ang
 function placeCar(obj,b,a,yaw,braking){
  obj.visible=!b.wreck

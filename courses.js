@@ -212,12 +212,18 @@ function decorate(i,box,strip){
  const night=i===2||i===4
  const stone='#aa9788',steel='#343654',blue='#29ecff',pink='#ff3782'
  function cross(a,x,h,length,k,slope=0){box(a,x,h,length,.35,.65,k,0,slope)}
- function portal(a,zone){
+ // Paired supports use the rendered dimensions for both sides of the road.
+ function column(j,x,y,w,h,d,k,tilt=0){
+  box(path[j],x,y,w,h,d,k,tilt)
+  if(x>0)roadside[j].push({edge:x-w/2,depth:d/2})
+ }
+ function portal(j,zone){
+  const a=path[j]
   const arch=zone==='stone'
   const k=arch?'#968279':zone==='el'?'#274358':'#222940'
   const h=arch?10:zone==='el'?12:9
   for(const s of [-1,1]){
-   box(a,15*s,h/2,2,h,step*1.3,k,a.slope)
+   column(j,15*s,h/2,2,h,step*1.3,k,a.slope)
    box(a,13.85*s,1.75,.29,.32,step*1.2,arch?'#f2be72':i===4?blue:'#ffa522',a.slope)
    box(a,12.7*s,h-1.3,4.1,1.3,step*1.24,k,a.slope,s*.74)
   }
@@ -305,15 +311,10 @@ function decorate(i,box,strip){
    if(!crossing&&j%4<2)strip(a,b,x*.33,x*.33+.19,.035,board?Y:F)
    if(park||zone==='river')strip(a,b,side*.12,side*.22,.025,Y)
    box(a,side*16,.43,.48,.92,step*1.25,board?'#633a33':night?'#434463':j%6<3?'#e3ded4':'#30374a',a.slope)
-   if(n%6===0){
-    if(!tunnel&&zone!=='el'&&!park){
-     box(a,side*14,4,.15,8,.15,D);box(a,side*13,8,2.2,.18,.36,F)
-    }
-    const turn=wrap(path[(j+9)%N].ang-a.ang)
-    if(turn*side<-.13){
-     box(a,side*15,2.7,3.4,3.4,.24,Y)
-     for(const z of [-1,1])box(a,side*15,2.7+z*.53,1.8,.47,.31,D,0,side*z*.73)
-    }
+   if(n%6===0&&j!==0&&!(zone==='fair'&&n%8===0)&&!(zone==='el'&&n%4===0)){
+    const lamp=!tunnel&&zone!=='el'&&!park
+    const sign=!tunnel&&wrap(path[(j+9)%N].ang-a.ang)*side<-.13
+    if(lamp||sign)streetFixture(j,side,lamp,sign)
    }
    if(tunnel)continue
    if(zone==='bridge'){
@@ -322,7 +323,7 @@ function decorate(i,box,strip){
     const rise=t*2.1*(race.id>=12?-1:1)+a.slope*step
     box(a,side*16.9,h,.67,.67,Math.hypot(step,rise)*1.16,'#af4b3e',Math.atan(rise/step))
     if(n%40===0){
-     box(a,side*17,14,3,36,5,'#8f433c')
+     column(j,side*17,14,3,36,5,'#8f433c')
      cross(a,0,28,37,'#b25844')
      box(a,0,21,36,2.8,4,'#ae5746')
      cross(a,side*8,24,18,'#d9906d',side*.33)
@@ -372,13 +373,13 @@ function decorate(i,box,strip){
    }else if(n%5===0)tower(a,side,zone,n)
   }
   if(tunnel){
-   portal(a,zone)
+   portal(j,zone)
    if(n%4===0)box(a,0,zone==='stone'?9.12:8.12,19,.2,1,zone==='stone'?F:n%8?blue:pink)
   }
   if(zone==='el'){
    box(a,0,12,25,1.4,step*1.27,steel,a.slope)
    if(n%4===0){
-    for(const s of [-1,1])box(a,14*s,6,1.3,12,1.4,'#28706c')
+    for(const s of [-1,1])column(j,14*s,6,1.3,12,1.4,'#28706c')
     box(a,0,11,30,1.3,1.5,'#27746c')
     box(a,0,10.23,9,.2,.8,Y)
    }
@@ -387,10 +388,10 @@ function decorate(i,box,strip){
   if(i===5&&zone==='fair'&&n%8===0){
    cross(a,0,12,30,'#9a3249')
    for(let u=-14;u<=14;u+=2)box(a,u,11.5,1,1,1,[Y,pink,blue][(u+14)%3])
-   for(const s of [-1,1])box(a,14*s,6,.5,12,.5,'#9a3249')
+   for(const s of [-1,1])column(j,14*s,6,.5,12,.5,'#9a3249')
   }
   if(i===2&&n%32===5){
-   for(const side of [-1,1])box(a,14.4*side,4.5,.35,9,.35,D)
+   for(const side of [-1,1])column(j,14.4*side,4.5,.35,9,.35,D)
    cross(a,0,9,29,D)
    for(let l of [-8,0,8]){
     box(a,l,8.6,1.6,3.6,1.6,'#e07717')
@@ -399,7 +400,7 @@ function decorate(i,box,strip){
   }
   if(j===0){
    for(let x=-13;x<13;x++)strip(a,b,x,x+1,.055,x%2?D:F)
-   for(const x of [-14,14])box(a,x,5,1,10,1,D)
+   for(const x of [-14,14])column(j,x,5,1,10,1,D)
    box(a,0,10,29,3,1,D)
    for(let x=-14;x<14;x++)for(let y=0;y<2;y++)box(a,x,9.5+y,1,1,1.1,(x+y)%2?F:D)
   }

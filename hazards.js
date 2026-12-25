@@ -199,6 +199,6 @@ function contacts(r,b,dt){
   }
   if(b.wreck)break
  }
- b.x=Math.max(-14.45,Math.min(14.45,b.x+(b.kick||0)*dt))
+ b.x+=(b.kick||0)*dt
  b.kick=(b.kick||0)*Math.exp(-6*dt)
 }
