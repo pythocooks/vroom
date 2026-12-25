@@ -14,10 +14,10 @@ with sync_playwright() as p:
     ev = page.evaluate
     def tap(s):
         page.get_by_text(s,exact=True).first.tap()
-    tap('Controls & sound')
+    tap('Settings')
     page.wait_for_function('sounds.music?.src && sounds.motor')
     ev('window.song=sounds.music.src')
-    for label in ['‹ Back','Single race','Times Square','‹ Back','‹ Back','Leaderboard','‹ Back','Controls & sound']:
+    for label in ['‹ Back','Single race','Times Square','‹ Back','‹ Back','Leaderboard','‹ Back','Settings']:
         tap(label)
         assert ev('song===sounds.music.src')
     tap('Music on')

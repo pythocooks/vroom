@@ -142,12 +142,14 @@ onresize=size
 size()
 home()
 function loop(now){
- let dt=Math.max(0,Math.min(.12,(now-last)/1000))
+ const elapsed=now-last
+ let dt=Math.max(0,Math.min(.12,elapsed/1000))
  last=now
  if(state==='race'){
   while(dt>0&&state==='race'){update(Math.min(.016,dt));dt-=.016}
   if(state==='race'){
    draw()
+   watchSpeed(elapsed)
    if(now-lastSave>500){save();lastSave=now}
   }
  }else if(state==='finish')playFinish(dt)

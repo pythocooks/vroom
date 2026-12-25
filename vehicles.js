@@ -48,7 +48,7 @@ function rollWheels(obj,meters){
 }
 function vehicle(i,paint,patrol=false){
  if(patrol)paint=patrolBlue
- const spec=designs[i],{hull,glass,roof}=spec,w=spec.w/2,z=spec.l/2
+ const spec=(neon?smoothDesigns():designs)[i],{hull,glass,roof}=spec,w=spec.w/2,z=spec.l/2
  const obj=new T.Group(),ink='#101528',black='#080b15',metal='#b0bfd0',steel='#48546c'
  const windowColor='#18283f',red='#cd132e',white='#fff8d2',amber='#ffa732'
  const sides=[-1,1],up=[0,1,0],rear=[0,0,1],nose=[0,0,-1]
@@ -82,7 +82,7 @@ function vehicle(i,paint,patrol=false){
   part.quaternion.setFromUnitVectors(V(1,0,0),delta.normalize())
   return part
  }
- function disc(k,x,y,d,r,depth,axis='x',count=16){
+ function disc(k,x,y,d,r,depth,axis='x',count=neon?36:16){
   const part=new T.Mesh(new T.CylinderGeometry(r,r,depth,count),mat(k))
   part.position.set(x,y,d)
   if(axis==='x')part.rotation.z=Math.PI/2
@@ -92,16 +92,21 @@ function vehicle(i,paint,patrol=false){
  }
  function section([t,h,r],s){
   const x=s*r*w,d=z*t
-  return [[0,h,d],[x*.76,h-.012,d],[x*.956,h-.067,d],[x,h-.155,d],
+  const outline=[[0,h,d],[x*.76,h-.012,d],[x*.956,h-.067,d],[x,h-.155,d],
     [x*.995,.35,d],[x*.926,.179,d],[0,.179,d]]
+  return neon?roundSection(outline):outline
  }
  for(const s of sides){
   const side=[s,0,0]
   const rings=hull.map(station=>section(station,s))
   for(let j=1;j<rings.length;j++){
    const a=rings[j-1],b=rings[j]
-   const hues=[paint,shine,paint,paint,shadow,ink]
-   for(let k=0;k<6;k++)face(hues[k],[a[k],a[k+1],b[k+1],b[k]],k<2?up:k===5?[0,-1,0]:side)
+   const hues=[paint,neon?paint:shine,paint,paint,shadow,ink]
+   const parts=(a.length-1)/6
+   for(let n=0;n<a.length-1;n++){
+    const k=Math.floor(n/parts)
+    face(hues[k],[a[n],a[n+1],b[n+1],b[n]],k<2?up:k===5?[0,-1,0]:side)
+   }
   }
   face(paint,rings[0],nose);face(paint,rings[rings.length-1],rear)
   function rail(t){
@@ -377,10 +382,13 @@ function vehicle(i,paint,patrol=false){
  }
  box(ink,0,.157,-z+.092,w*1.763,.071,.314)
  if(i<6)lamp(0,hull.at(-1)[1]-.054,.356,.033)
+ const smooth=neon&&creaseNormals(panels)
  for(const [k,points] of panels){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  geo.computeVertexNormals();obj.add(new T.Mesh(geo,mat(k)))
+  if(smooth)geo.setAttribute('normal',new T.Float32BufferAttribute(smooth.get(k),3))
+  else geo.computeVertexNormals()
+  obj.add(new T.Mesh(geo,mat(k)))
  }
  const floor=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x101123,transparent:true,opacity:.55}))
  floor.rotation.x=-Math.PI/2;floor.scale.set(w*1.33,z*1.164,1);floor.position.y=.06

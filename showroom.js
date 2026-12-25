@@ -27,6 +27,11 @@ function showroom(){
  const original=[car,paint,police]
  const stage=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2,-2,.1,60)
  lights(stage)
+ const studio=neon&&neonSky(0)
+ if(studio){
+  stage.environment=studio.texture
+  carMat.envMapIntensity=.4;uNight.value=0
+ }
  const backdrop=document.createElement('canvas')
  backdrop.width=512;backdrop.height=256
  const bg=backdrop.getContext('2d')
@@ -48,6 +53,7 @@ function showroom(){
   if(!keep)[car,paint,police]=original
   cancelAnimationFrame(frame)
   stage.background.dispose()
+  if(studio)studio.dispose()
   for(const o of pad.children)o.material.dispose()
   release(stage)
   document.body.insertBefore(view,c)

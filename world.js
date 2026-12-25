@@ -29,12 +29,14 @@ movers.add(...vehicles)
 resetRoadside()
 resetTireEffects()
 hazards()
+if(neon)neonMovers()
+else dropTargets()
 }
 function buildCourse(){
 if(scene){scene.background?.dispose?.();release(scene)}
 scene=new T.Scene();lights(scene)
 let i=race.id%6,skyColor=['#ffa887','#86d6fc','#633d86','#ffd6ad','#1d2e59','#ff9979'][i]
-scene.background=skyline(i,skyColor);scene.fog=new T.FogExp2(skyColor,.0032)
+if(!neon)scene.background=skyline(i,skyColor);scene.fog=new T.FogExp2(skyColor,.0032)
 const curve=courseCurve(race.id)
 roadLength=curve.getLength()
 path=Array.from({length:N},(_,j)=>{let p=curve.getPointAt(j/N),v=curve.getTangentAt(j/N);return {p,ang:Math.atan2(v.x,-v.z),slope:Math.asin(v.y)}})
@@ -61,10 +63,12 @@ let group=meshData.slice(start,start+240),batch=new T.InstancedMesh(cube,mat('#f
 group.forEach(([m,k],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,k)});batch.computeBoundingSphere();scene.add(batch)}
 meshData=null
 addRamps()
+if(neon)neonCourse()
 builtRoute=race.id
 }
 function resizeView(){
-renderer.setSize(Math.min(innerWidth,1440),Math.min(innerWidth,1440)*innerHeight/innerWidth,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
+const width=neon?innerWidth*neonPixels():Math.min(innerWidth,1440)
+renderer.setSize(Math.round(width),Math.round(width*innerHeight/innerWidth),false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
 }
 
 // One continuous UV surface per ramp, shared across all tracks and variants.
@@ -290,7 +294,7 @@ let shake=Math.max(0,1-(r.t-r.hitAt)*3)
 cam.position.x+=Math.sin(r.t*94)*shake*.26
 drawBlasts(r)
 drawTireEffects(r.t)
-renderer.render(scene,cam)
+drawScene()
 g.clearRect(0,0,W,H)
 function hud(text,x,y,size,k=F){g.font='italic 900 '+size+'px Arial';g.fillStyle=D;g.fillText(text,x+1,y+1);g.fillStyle=k;g.fillText(text,x,y)}
 let lap=Math.min(laps,1+Math.floor(r.d/roadLength))

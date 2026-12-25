@@ -91,7 +91,7 @@ function home(){
    button('Single race',singleRace),
    button(saved()?'Resume circuit':'Circuit',cityCircuit),
    button('Leaderboard',()=>{legacy=0;board()}),
-   button('Controls & sound',controls))
+   button('Settings',settings))
  nav.addEventListener('pointermove',e=>{
    if(e.pointerType==='mouse'&&e.target.tagName==='BUTTON')focusButton(e.target)
  })
@@ -228,9 +228,26 @@ function soundButtons(){
   return b
  }))
 }
-function controls(){
- const box=panel('Controls & sound',home)
- box.append(soundButtons(),
+const themes=[['neon','Neon','Glowing lights, long shadows and glossy paint'],['classic','Classic','Flat color. Smoothest on older devices']]
+function themePicker(){
+ const list=element('div','themes')
+ for(const [id,name,about] of themes){
+  const photo=element('img')
+  photo.src='theme-'+id+'.jpg';photo.alt=''
+  const b=option('',neon===(id==='neon'),()=>{
+   setTheme(id)
+   for(const other of list.children)other.setAttribute('aria-pressed',String(other===b))
+  },'tile')
+  b.append(photo,element('span','caption',name),element('small','',about))
+  if(id==='neon'&&!neonSupported){b.disabled=true;b.lastChild.textContent='Not supported on this device'}
+  list.append(b)
+ }
+ return list
+}
+function settings(){
+ const heading=label=>element('h2','',label)
+ const box=panel('Settings',home,'options')
+ box.append(heading('Theme'),themePicker(),heading('Sound'),soundButtons(),heading('How to play'),
    text('Acceleration and gear changes are automatic. Release the brake to speed up.'),
    text(touchDevice?'Drag left or right to steer, or use the arrows. Lift to straighten. Hold Brake to slow down.':'Steer with ← and → or A and D. Hold ↓ or S to brake. Press Esc to pause.'),
    text('Yellow chevrons mark jumps. Avoid rainbow oil slicks and broken pavement. Brake for crossing animals.'),

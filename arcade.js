@@ -264,12 +264,13 @@ function deform(mesh,damage){
   v.setXYZ(j,x*(1-crush*.085),y-crush*(.115+.142*x),z*(1-crush*(x>0?.203:.086)))
  }
  v.needsUpdate=true
- if(geo.attributes.normal)geo.computeVertexNormals()
+ // Neon's curved panels keep their smooth normals.
+ if(!geo.attributes.aFin)geo.computeVertexNormals()
 }
 // Flatten rigid components in local coordinates, rebuilding only on damage.
 const paintMaterial=new T.MeshLambertMaterial({vertexColors:true})
 function bake(obj){
- let positions=[],normals=[],colors=[],indices=[]
+ let positions=[],normals=[],colors=[],indices=[],finish=[]
  obj.lamps=[];obj.lit=false;obj.lightRanges=[]
  for(let part of partsOf(obj)){
   part.updateMatrix()
@@ -283,6 +284,7 @@ function bake(obj){
    positions.push(v.x,v.y,v.z)
    v.fromBufferAttribute(geo.attributes.normal,j).applyNormalMatrix(m)
    normals.push(v.x,v.y,v.z);colors.push(c.r,c.g,c.b)
+   if(neon)finish.push(...finishOf(obj,part))
   }
   if(geo.index)for(let i of geo.index.array)indices.push(base+i)
   else for(let j=0;j<geo.attributes.position.count;j++)indices.push(base+j)
@@ -291,8 +293,10 @@ function bake(obj){
  for(let [key,data] of Object.entries({position:positions,normal:normals,color:colors}))
   geometry.setAttribute(key,new T.Float32BufferAttribute(data,3))
  geometry.setIndex(indices)
+ if(neon)geometry.setAttribute('aFin',new T.Float32BufferAttribute(finish,4))
  if(obj.batch){obj.remove(obj.batch);obj.batch.geometry.dispose()}
- obj.batch=new T.Mesh(geometry,paintMaterial);obj.add(obj.batch)
+ obj.batch=new T.Mesh(geometry,neon?carMat:paintMaterial);obj.add(obj.batch)
+ obj.batch.castShadow=obj.batch.receiveShadow=neon
 }
 // The baked car keeps a single draw call. Only change its lamp vertices.
 function brakeLights(obj,on){
