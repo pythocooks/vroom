@@ -227,6 +227,7 @@ function traffic(r,dt){
   rideRamp(r,b,dt,b.speed)
   contacts(r,b,dt)
   roadsideContact(r,b)
+  tireContact(r,b)
   if(b.wreck||r.t<b.safeUntil)continue
   if(!r.wreck&&!(r.t<r.safeUntil)&&Math.abs(r.jump-(b.jump||0))<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
    r.x=b.x+(r.x>b.x?2.3:-2.3);b.speed*=.82;b.damage=Math.min(100,(b.damage||0)+12);crash(r,9)
@@ -234,6 +235,7 @@ function traffic(r,dt){
   }
  }
  roadsideContact(r,r)
+ tireContact(r,r)
 }
 // Source parts stay out of the scene, so only the baked mesh is traversed.
 function partsOf(obj){

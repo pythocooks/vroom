@@ -71,6 +71,7 @@ function drawFinish(){
  const cameraPoint=sample(d-Math.cos(orbit)*reach)
  cam.position.copy(pos(cameraPoint,lateral+offset,3.9-1.55*slide+Math.sin(orbit)*1.9))
  cam.lookAt(pos(q,lateral,1.12+slide*.24))
+ drawTireEffects(race.t+t)
  renderer.render(scene,cam)
 }
 function playFinish(dt){

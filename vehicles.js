@@ -43,7 +43,7 @@ function steerWheels(obj,input){
 function rollWheels(obj,meters){
  // Roll around local X after steering around Y. Use distance, so redrawing
  // a paused frame or restoring a circuit doesn't advance the wheels.
- const angle=-(meters/obj.tireRadius)%(2*Math.PI)
+ const angle=-(1.3*meters/obj.tireRadius)%(2*Math.PI)
  for(const wheel of obj.wheels)wheel.rotation.x=angle
 }
 function vehicle(i,paint,patrol=false){

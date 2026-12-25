@@ -65,7 +65,7 @@ with sync_playwright() as p:
         dents(v,0)
         check(v.wheels.length===4 && v.frontWheels.length===2,'axles')
         rollWheels(v,v.tireRadius*Math.PI/2)
-        for(const w of v.wheels)check(Math.abs(w.rotation.x+Math.PI/2)<1e-6,'quarter turn')
+        for(const w of v.wheels)check(Math.abs(w.rotation.x+1.3*Math.PI/2)<1e-6,'30 percent faster wheel spin')
         for(const input of [-1,1,0]){
           steerWheels(v,input)
           check(v.frontWheels.every(w=>w.batch && w.rotation.y===-.77*input),'wheel turn')

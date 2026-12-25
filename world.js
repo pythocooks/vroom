@@ -27,6 +27,7 @@ vehicles=[race,...race.bots].map((driver,index)=>
  vehicle(modelOf(race,driver),colors[(race.paint+index)%colors.length],index===0&&race.police))
 movers.add(...vehicles)
 resetRoadside()
+resetTireEffects()
 hazards()
 }
 function buildCourse(){
@@ -268,6 +269,7 @@ cam.lookAt(focus.add(V(Math.sin(yaw)*8,1.05+q.slope*8,-Math.cos(yaw)*8)))
 let shake=Math.max(0,1-(r.t-r.hitAt)*3)
 cam.position.x+=Math.sin(r.t*94)*shake*.26
 drawBlasts(r)
+drawTireEffects(r.t)
 renderer.render(scene,cam)
 g.clearRect(0,0,W,H)
 function hud(text,x,y,size,k=F){g.font='italic 900 '+size+'px Arial';g.fillStyle=D;g.fillText(text,x+1,y+1);g.fillStyle=k;g.fillText(text,x,y)}
