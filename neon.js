@@ -338,11 +338,11 @@ function placeSky(camera){
 const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight()
 // A soft pink light from behind the camera keeps the car's rear bright.
 const fill=new T.DirectionalLight(0xff9fd0)
-// One beam per lamp, turned out slightly so the pair reads as two on the road.
+// The same wide beam from each lamp.
 const headlights=[-1,1].map(side=>{
- const beam=new T.SpotLight(0xffeed8,1150,95,.17,.75,1.6)
+ const beam=new T.SpotLight(0xffeed8,900,95,.4,.9,1.65)
  beam.side=side
- beam.castShadow=true;beam.shadow.mapSize.set(512,512)
+ beam.castShadow=true;beam.shadow.mapSize.set(1024,1024)
  beam.shadow.camera.near=.5;beam.shadow.bias=-.001
  return beam
 })
@@ -488,7 +488,7 @@ function drawNeon(){
  fill.position.copy(car.localToWorld(V(0,5,9)));fill.target.position.copy(car.position)
  for(const beam of headlights){
   beam.position.copy(car.localToWorld(V(beam.side*.74,.72,-2.35)))
-  beam.target.position.copy(car.localToWorld(V(beam.side*3.1,-.55,-24)))
+  beam.target.position.copy(car.localToWorld(V(beam.side*.74,-.9,-24)))
   beam.visible=car.visible
  }
  renderer.getDrawingBufferSize(bufferSize)
