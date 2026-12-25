@@ -241,7 +241,27 @@ function drawBlasts(r){
  debris.instanceMatrix.needsUpdate=true
  if(debris.instanceColor)debris.instanceColor.needsUpdate=true
 }
+// The gauge sits in the page layout, so it always fits between the touch controls.
+function createGauge(){
+ const speed=element('strong'),damage=element('span','damage'),bar=element('i')
+ const gauge=element('div','',element('div','speed',speed,element('span','','MPH')),damage,element('div','meter',bar))
+ gauge.id='gauge'
+ Object.assign(gauge,{speed,damage,bar})
+ return gauge
+}
+function updateGauge(r){
+ const gauge=document.getElementById('gauge')
+ if(!gauge)return
+ const speed=Math.floor(r.v)
+ if(gauge.shownSpeed!==speed)gauge.speed.textContent=gauge.shownSpeed=speed
+ if(gauge.shownDamage===r.damage)return
+ gauge.shownDamage=r.damage
+ gauge.damage.textContent='DMG '+r.damage+'%'
+ gauge.bar.style.width=r.damage+'%'
+ gauge.classList.toggle('critical',r.damage>60)
+}
 function draw(){
+updateGauge(race)
 drawRoadside(race.t)
 let touch=!!document.getElementById('touch'),r=race,q=sample(r.d),angle=r.yaw??q.ang
 function placeCar(obj,b,a,yaw,braking){
@@ -282,9 +302,6 @@ if(narrow){
  hud(time(Math.max(0,r.t)),x-38,18,8)
  hud(trackName(race.id).toUpperCase(),6,30,7)
  R(5,34,x-9,2,'#635579');R(5,34,(x-9)*(r.d%roadLength)/roadLength,2,Y)
- R(W-66,44,63,31,'#101127de')
- hud(Math.floor(r.v),W-63,58,14);hud('MPH',W-36,58,6);hud('A'+r.gear,W-19,58,9,Y)
- hud('DMG '+r.damage+'%',W-63,70,6);R(W-33,65,26,5,'#49465b');R(W-33,65,.26*r.damage,5,'#ff5062')
  if(!r.wreck&&r.split&&r.t-r.lapStart<3)hud('LAP TIME  '+time(r.split),W/2-35,106,8)
 }else{
 R(0,8,125,36,'#101127dc');hud('#'+place()+'/6',9,29,21,Y);hud(trackName(race.id).toUpperCase(),9,40,9)
@@ -292,12 +309,8 @@ hud(time(Math.max(0,r.t)),W/2-33,26,16);R(W*.32,33,W*.36,3,D);R(W*.32,33,W*.36*(
 
 hud('LAP '+lap+'/'+laps,W/2-21,49,11,Y)
 if(!r.wreck&&r.split&&r.t-r.lapStart<3)hud((lap===laps?'FINAL LAP':'LAP '+lap)+'   '+time(r.split),W/2-60,72,12)
-g.save();if(touch)g.translate(-8,124-H);R(W-119,H-62,119,19,'#131229dd')
-hud('DMG '+r.damage+'%',W-110,H-49,9)
-R(W-61,H-56,52,7,'#49465b');R(W-61,H-56,.52*r.damage,7,r.damage>60?'#ff354c':Y)
 if(shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
-R(W-119,H-42,119,34,'#131229dd');hud(Math.floor(r.v),W-111,H-16,24);hud('MPH',W-66,H-16,10);hud('A'+r.gear,W-37,H-16,18,Y)
-g.restore()}
+}
 g.save();g.translate(narrow?31:57,narrow?68:touch?108:H-61);let scale=(narrow?41:78)/mapExtent.size
 g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.stroke(mapLine)
 for(let b of r.bots){

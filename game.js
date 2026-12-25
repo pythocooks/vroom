@@ -45,7 +45,9 @@ function continueRace(){
  pause.id='pause'
  pause.setAttribute('aria-label','Pause')
  ui.append(pause)
- if(touchDevice)touchControls()
+ const gauge=createGauge()
+ if(touchDevice)touchControls(gauge)
+ else ui.append(gauge)
  resizeView()
  draw()
  last=performance.now()

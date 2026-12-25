@@ -360,7 +360,7 @@ function moveSteering(e){
  drag.guide.firstChild.style.transform='translateX('+drag.value*drag.radius+'px)'
 }
 
-function touchControls(){
+function touchControls(gauge){
  clearTouches()
  const pad=element('div')
  pad.id='touch'
@@ -371,8 +371,8 @@ function touchControls(){
   if(key==='arrowdown')pad.append(b)
   else controls.append(b)
  }
- pad.prepend(controls)
- if(race.t<0)controls.after(element('span','steerHint','Drag to steer'))
+ pad.prepend(controls,gauge)
+ if(race.t<0)gauge.prepend(element('span','steerHint','Drag to steer'))
  ui.append(pad)
  pad.oncontextmenu=e=>e.preventDefault()
  pad.onpointerdown=e=>{

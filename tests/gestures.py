@@ -83,8 +83,36 @@ def test_controls(browser, width, height):
     print('PASS',width,height,flush=True)
     page.close()
 
+def test_gauge(browser, width, height, touch):
+    """Speed and damage sit at the bottom, clear of the controls and centered."""
+    page = browser.new_page(viewport=dict(width=width, height=height), has_touch=touch, is_mobile=touch)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(url)
+    page.evaluate("""()=>{
+      start();race.t=2;race.v=188.6;race.damage=100
+      draw();state='test'
+    }""")
+    gauge = page.locator('#gauge')
+    assert gauge.locator('strong').inner_text() == '188'
+    assert 'DMG 100%' in gauge.inner_text()
+    box = gauge.bounding_box()
+    middle = box['x'] + box['width']/2
+    assert height*.75 < box['y'] and box['y'] + box['height'] <= height
+    assert gauge.evaluate('e=>[...e.querySelectorAll(".speed,.damage")].every(x=>x.scrollWidth<=x.clientWidth+1)')
+    if touch:
+        left = page.locator('[data-key=arrowright]').bounding_box()
+        brake = page.locator('[data-key=arrowdown]').bounding_box()
+        before, after = box['x'] - left['x'] - left['width'], brake['x'] - box['x'] - box['width']
+        assert before >= 4 and abs(before-after) < 2, (width, before, after)
+    else:
+        assert abs(middle-width/2) < 1
+    page.close()
+
 with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=shutil.which('chromium'))
+    for width, height in [(320,568),(390,690),(667,375),(844,390),(820,1180)]:
+        test_gauge(browser,width,height,True)
+    test_gauge(browser,1280,720,False)
     test_controls(browser,390,690)
     test_controls(browser,844,390)
     desktop=browser.new_page()

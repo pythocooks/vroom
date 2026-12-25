@@ -220,7 +220,7 @@ body{overscroll-behavior:none;-webkit-user-select:none}
 }
 #touch{overflow:hidden;-webkit-touch-callout:none}
 .steerHint{
- position:absolute;left:50%;bottom:max(8vh,28px);transform:translateX(-50%);pointer-events:none;
+ position:absolute;left:50%;bottom:calc(100% + 9px);transform:translateX(-50%);pointer-events:none;
  font:800 clamp(10px,1.45vw,14px)/1.1 Arial,sans-serif;
  text-shadow:0 1px 4px #000;text-align:center;white-space:nowrap;
  animation:fadeHint 3.4s forwards
@@ -361,7 +361,6 @@ body{overscroll-behavior:none;-webkit-user-select:none}
  .showroom .primary{font-size:19px;padding:6px}
  .swatches{gap:3px}
 }
-@media(max-width:360px){.steerHint{font-size:9px;bottom:calc(5vh + 76px)}}
 
 .patrol .model{background-size:400% 400%;animation:patrolBar .8s steps(1,end) infinite}
 @keyframes patrolBar{
@@ -369,3 +368,33 @@ body{overscroll-behavior:none;-webkit-user-select:none}
  50%{background-position-y:var(--blueRow)}
 }
 @media(prefers-reduced-motion:reduce){.patrol .model{animation-duration:1.6s}}
+
+/* Speed and damage, centered between steering and brake. */
+#gauge{
+ position:absolute;bottom:max(3vh,var(--bottom));left:50%;transform:translateX(-50%);
+ display:grid;gap:clamp(4px,.9vh,8px);width:clamp(150px,17vw,230px);padding:clamp(6px,1.2vh,12px) clamp(10px,1.2vw,18px);
+ pointer-events:none;background:#131229dd;border-radius:10px;text-align:center;
+ font:italic 900 clamp(12px,1.3vw,18px)/1 Arial,sans-serif;text-shadow:1px 1px 0 var(--ink)
+}
+#gauge .speed{display:flex;align-items:baseline;justify-content:center;gap:.4em}
+#gauge strong{color:var(--paper);font-size:2.7em;line-height:.9;min-width:1.7em;text-align:right;font-variant-numeric:tabular-nums}
+#gauge .damage{white-space:nowrap}
+#gauge .meter{height:clamp(5px,1.1vh,9px);background:#49465b;overflow:hidden;border-radius:3px}
+#gauge i{display:block;height:100%;background:var(--gold)}
+#gauge.critical i{background:#ff354c}
+#touch #gauge{
+ position:relative;bottom:auto;left:auto;transform:none;flex:0 1 auto;margin:0 8px;
+ width:clamp(104px,20vw,190px);min-width:0
+}
+@media(max-width:520px){
+ #touch #gauge{margin:0 5px;padding:7px 5px;font-size:11px}
+ #gauge strong{font-size:2.4em}
+}
+@media(max-width:360px){
+ #touch #gauge{width:72px;font-size:9px}
+ .steerHint{font-size:9px}
+}
+/* The car sits just above the gauge here, so the hint goes beside it. */
+@media(max-height:575px) and (orientation:landscape){
+ #touch .steerHint{left:calc(100% + 11px);bottom:50%;transform:translateY(50%)}
+}
