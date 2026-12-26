@@ -1,8 +1,8 @@
 let obstacles=[]
 function hazards(){
  obstacles=[]
- for(const [station,lane,type] of districts[race.id%6].obstacles){
-  let d=roadLength*(race.id>=12?1-station/N:station/N)
+ for(const [station,lane,type] of districts[trackOf(race.id)].obstacles){
+  let d=roadLength*(reversed(race.id)?1-station/N:station/N)
   let x=lane*direction(),q=sample(d),obj=new T.Group()
   obj.position.copy(pos(q,x,.04));obj.rotation.set(q.slope,-q.ang,0,'YXZ')
   movers.add(obj)
@@ -26,7 +26,7 @@ function hazards(){
    let cone=new T.Mesh(new T.ConeGeometry(.57,1.56,8),mat('#ff5612'))
    cone.position.set(u,.87,0);obj.add(cone);part(F,u,.8,.59,.21,.59)
   }
-  else if(type===6)animalModel(obj,race.id%6===1)
+  else if(type===6)animalModel(obj,trackOf(race.id)===1||['aspen','creek','peak','woods','divide','sur'].includes(districts[trackOf(race.id)].region))
   else surfaceHazard(obj,type===4)
   bake(obj)
   const id=obstacles.length,o={obj,d,x,type,id,origin:x}

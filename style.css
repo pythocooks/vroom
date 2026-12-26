@@ -423,3 +423,77 @@ h2{margin:0;font:900 22px/1 Overdrive,Impact,sans-serif;letter-spacing:.02em;tex
 .themes [aria-pressed=true] small{color:#493214}
 .themes [aria-pressed=true] .caption:after{content:'✓';float:right;font:900 .9em Arial,sans-serif}
 .themes .tile:disabled{opacity:.5}
+
+/* Cup navigation and permanent track medals */
+.routes{gap:11px;padding:18px}
+.cupBar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+button.cup,button.cup[aria-pressed=true]:hover{
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:6px 3px;
+ font:900 clamp(15px,1.7vw,23px)/1 Overdrive,Impact,sans-serif;
+ background:#232139;color:var(--paper);border:1px solid #464362
+}
+button.cup:hover,button.cup[aria-pressed=true],button.cup[aria-pressed=true]:hover{
+ background:linear-gradient(150deg,color-mix(in srgb,var(--gem) 24%,#12132b),#222038);
+ border-color:var(--gem);color:var(--gem)
+}
+button.cup[aria-pressed=true]{box-shadow:inset 0 -3px var(--gem)}
+.gem{
+ flex:none;width:28px;aspect-ratio:1.24;clip-path:polygon(19% 0,81% 0,100% 35%,50% 100%,0 35%);
+ background:conic-gradient(from 0deg at 50% 35%,#ffffff6e 0 42deg,#0302314d 42deg 90deg,#ffffff42 90deg 143deg,#15103945 143deg 180deg,transparent 180deg 217deg,#03023155 217deg 270deg,#ffffffaa 270deg 318deg,transparent 318deg),var(--gem)
+}
+.cupHeading{display:flex;align-items:center;justify-content:space-between;text-transform:uppercase}
+.cupHeading strong{font:900 24px/1 Overdrive,Impact,sans-serif;color:var(--paper)}
+.cupHeading span{color:var(--muted);font:700 13px monospace;white-space:pre}
+.cupSelect,.board{width:min(100%,720px)}
+.routePicker{font:inherit;color:inherit;background:var(--ink);padding:6px;border:1px solid #63607d;border-radius:4px;text-transform:uppercase;cursor:pointer}
+.routeLine:has(select){padding-block:5px}
+.podium{display:flex;gap:6px;align-items:center;width:fit-content;color:var(--metal);
+ font:900 12px/1 Arial,sans-serif;letter-spacing:.05em;text-transform:uppercase;border-radius:4px;
+ padding:4px 7px;background:#0c0d22e8}
+.preview .podium{position:absolute;bottom:6px;left:6px}
+.coin{display:grid;place-items:center;border-radius:50%;width:1.6em;height:1.6em;
+ color:#281f26;background:linear-gradient(135deg,#fff8 0 25%,transparent 26% 55%,#13093130 56%),var(--metal);
+ border:1px solid var(--metal);box-shadow:inset 0 0 0 1px #33253866;font:900 1em/1 Arial}
+.medal0{--metal:#b5b3c7;font-size:10px}
+.medal0 .coin{background:transparent;color:var(--metal)}
+.medal1{--metal:#ffcf42}.medal2{--metal:#d6e7ff}.medal3{--metal:#ff9c61}
+.results .podium{font-size:18px;padding:7px 12px}
+.routes .tile img{height:clamp(85px,17vh,140px)}
+.routes .variants button{min-height:36px}
+@media(max-width:760px){
+ .routes{gap:8px;padding:12px}
+ .cupBar{gap:4px}
+ button.cup,button.cup[aria-pressed=true]:hover{flex-direction:column;gap:4px;font-size:clamp(12px,3.5vw,18px);white-space:nowrap}
+ .gem{width:23px}
+ .cupHeading strong{font-size:20px}
+ .cupHeading span{font-size:11px}
+ .preview .podium{bottom:4px;left:4px;gap:3px;font-size:9px;padding:3px 4px}
+ .preview .medal0{font-size:8px}
+ .routes .tile img{height:clamp(64px,calc((100dvh - 425px)/3),108px)}
+ .routePicker{font-size:11px;max-width:53%}
+ .routeLine{gap:6px}
+ .routes .caption{font-size:clamp(15px,4.7vw,20px)}
+ .routes .theme{font-size:10px}
+}
+@media(max-height:575px) and (orientation:landscape){
+ .routes{padding:8px 12px;gap:5px}
+ .routes .bar h1{font-size:22px}
+ .routes .bar button,.routes .variants button{min-height:29px;padding:4px}
+ .routes .bar .eyebrow{display:none}
+ .cupBar button.cup,.cupBar button.cup[aria-pressed=true]:hover{min-height:33px;flex-direction:row;gap:4px;font-size:16px}
+ .gem{width:17px}
+ .routes .cupHeading{position:absolute;right:calc(50% - min(50vw - 28px,440px));height:28px;gap:10px}
+ .cupHeading strong{font-size:17px}
+ .cupHeading span{font-size:10px}
+ .routes .tile img{height:clamp(56px,calc((100dvh - 224px)/2),122px)}
+ .routes .caption{font-size:17px;padding:5px 7px}
+ .routes .preview .podium{bottom:4px;left:4px;font-size:9px;padding:3px 4px}
+}
+@media(max-width:550px) and (orientation:landscape){.routes .cupHeading span{display:none}}
+.routes .variants button[aria-pressed=true]{background:#39304c;border-color:var(--gold);color:var(--gold)}
+.cupBar button.cup[aria-pressed=true]{background:var(--gem);color:#141229}
+.cupBar .cup[aria-pressed=true] .gem{background-color:#191939}
+@media(max-height:699px) and (orientation:landscape) and (min-height:576px){
+ .routes .tile img{height:clamp(70px,calc((100dvh - 390px)/2),135px)}
+ .routes{padding:12px;gap:8px}
+}

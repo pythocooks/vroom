@@ -1,5 +1,5 @@
 const ui=document.getElementById('ui')
-const names=['Brooklyn Bridge','Central Park','Times Square','Hudson Run','Midtown Night','Coney Island']
+const names=['Brooklyn Bridge','Central Park','Times Square','Hudson Run','Midtown Night','Coney Island',...districts.slice(6).map(d=>d.name)]
 const variants=['Standard','Mirror','Reverse','Mirror + Rev']
 const cars=['Comet','Pico','Falcon','Viper GT','Specter','Blaze','Cyclone','Apex X']
 const classes=['Beginner','Intermediate','Expert','Extreme']
@@ -21,8 +21,8 @@ const laps=3,score=[10,7,5,3,2,1]
 const touchDevice=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
 let selectedRoute=0,car=0,paint=0,police=false,circuit=false,legacy=0
 let state,race,keys={},backAction,garageBack
-const trackName=route=>names[route%6]
-const variantName=route=>variants[Math.floor(route/6)]
+const trackName=route=>names[trackOf(route)]
+const variantName=route=>variants[variantOf(route)]
 const routeLabel=route=>trackName(route)+' · '+variantName(route)
 // Unreadable data or full storage must not take down the menu or the race loop.
 function read(key,fallback){
@@ -104,33 +104,80 @@ function singleRace(){
  circuit=false
  tracks()
 }
+// A medal belongs to the track, regardless of route or race mode.
+const medalNames=['No medal','Gold','Silver','Bronze']
+function bestMedal(track){
+ const place=read('nycMedal-'+track,0)
+ return [1,2,3].includes(place)?place:0
+}
+function awardMedal(id,place){
+ if(place>3)return
+ const track=trackOf(id)
+ if(place<(bestMedal(track)||4))write('nycMedal-'+track,String(place))
+}
+function medal(place){
+ const badge=element('span','podium medal'+place,element('span','coin',place?String(place):'★'),medalNames[place])
+ badge.setAttribute('aria-label',medalNames[place])
+ return badge
+}
+function cupBar(active,select){
+ return element('div','cupBar',...cups.map((cup,i)=>{
+  const el=option(cup.name,active===cup,()=>{
+   select(cup)
+   focusButton(ui.querySelectorAll('.cupBar button')[i])
+  },'cup')
+  el.style.setProperty('--gem',cup.color)
+  el.prepend(element('span','gem'))
+  el.setAttribute('aria-label',cup.name)
+  return el
+ }))
+}
+function cupHeading(cup){
+ let total=0,gold=0
+ for(let n=0;n<cup.count;n++){
+  const place=bestMedal(cup.first+n)
+  if(place)total++
+  if(place===1)gold++
+ }
+ return element('div','cupHeading',element('strong','',cup.place),
+  element('span','',total+' / '+cup.count+' medals   ·   '+gold+' gold'))
+}
 function cityCircuit(){
  const a=saved()
- function choose(){
-   circuit=true
-   selectedRoute=0
-   garageBack=cityCircuit
-   garage()
- }
- const box=panel('City circuit',home)
- if(!a){
-   box.append(note('24 races   /   3 laps each'),text('Race all six tracks in four configurations. Beat five rivals on points to win the circuit.'),
-     text('Earn 10, 7, 5, 3, 2 or 1 point per race. Progress saves automatically on this browser.'),
-     actions(primary('Choose car »',choose)))
- }else{
-   box.append(note('Race '+(a.id+1)+' of 24'),text(routeLabel(a.id)),text(cars[a.car]+(a.police?' · Police':'')+' · '+a.points+' pts'),
-    actions(button('New circuit',()=>{
-      const confirm=panel('New circuit',cityCircuit)
-      confirm.append(text('Starting the first race will replace your saved circuit.'),actions(button('Cancel',cityCircuit),primary('Choose car',choose)))
-    }),primary('Resume »',resume)))
- }
+ if(!a)return chooseCircuit(routes[selectedRoute].cup)
+ const box=panel('Circuit',home)
+ const cup=routes[a.id].cup
+ box.append(note(cup.name+' · Race '+(a.id-cup.start+1)+' of '+(cup.end-cup.start)),text(routeLabel(a.id)),text(cars[a.car]+(a.police?' · Police':'')+' · '+a.points+' pts'),
+   actions(button('New circuit',()=>chooseCircuit(cup)),primary('Resume »',resume)))
  focusButton(box.querySelector('.primary'))
+}
+function chooseCircuit(cup){
+ const box=panel('Circuit',saved()?cityCircuit:home,'cupSelect')
+ box.append(cupBar(cup,chooseCircuit),cupHeading(cup),
+  note((cup.end-cup.start)+' races   /   3 laps each'),
+  text('Race all '+cup.count+' tracks in four configurations. Beat five rivals on points to win the cup.'),
+  text('Earn 10, 7, 5, 3, 2 or 1 point per race. Progress saves automatically on this browser.'))
+ if(saved())box.append(text('Starting the first race will replace your saved circuit.'))
+ const choose=primary('Choose car »',()=>{
+   circuit=true
+   selectedRoute=cup.start
+   garageBack=()=>chooseCircuit(cup)
+   garage()
+ })
+ box.append(choose)
+ focusButton(choose)
+}
+function selectCup(cup,refresh){
+ selectedRoute=routeId(cup,0,variantOf(selectedRoute))
+ legacy=0
+ refresh()
 }
 // Selection belongs to the menu. Starting a race copies it into race.id.
 function variantsBar(refresh){
  return element('div','variants',...variants.map((label,n)=>
-   option(label,Math.floor(selectedRoute/6)===n,()=>{
-     selectedRoute=selectedRoute%6+6*n
+   option(label,variantOf(selectedRoute)===n,()=>{
+     const {cup,index}=routes[selectedRoute]
+     selectedRoute=routeId(cup,index,n)
      refresh()
      focusButton(ui.querySelectorAll('.variants button')[n])
    })))
@@ -154,7 +201,7 @@ function routePreview(route){
  ctx.stroke()
  const tip=line[0]
  ctx.translate(tip.x,tip.z)
- ctx.rotate(route>=12?Math.PI:0)
+ ctx.rotate(reversed(route)?Math.PI:0)
  ctx.scale(bounds.size*.1,bounds.size*.1)
  ctx.beginPath()
  ctx.moveTo(0,-1.55);ctx.lineTo(1.02,1);ctx.lineTo(-1.02,1);ctx.closePath()
@@ -164,11 +211,13 @@ function routePreview(route){
 }
 function tracks(){
  const box=panel('Single race',home,'routes','3 laps')
+ const {cup,index,variant}=routes[selectedRoute]
  const grid=element('div','courses')
- names.forEach((name,i)=>{
-  const route=6*Math.floor(selectedRoute/6)+i
+ for(let slot=0;slot<cup.count;slot++){
+  const i=cup.first+slot,name=names[i]
+  const route=routeId(cup,slot,variant)
   const img=element('img')
-  img.src='route'+i+'.jpg?v=13'
+  img.src='route'+i+'.jpg?v=19'
   img.alt=''
   const tile=button(element('span','preview',img,routePreview(route)),()=>{
     selectedRoute=route
@@ -179,14 +228,26 @@ function tracks(){
   tile.append(element('span','caption',name),element('span','theme',districts[i].theme+' · '+districts[i].ramps.length+' ramps'),element('span','number',miles(lapLength(route))+' / lap'))
   const best=times(route)[0]
   if(best)tile.append(element('span','best',time(best[0])))
+  tile.querySelector('.preview').append(medal(bestMedal(i)))
   grid.append(tile)
- })
- box.append(variantsBar(tracks),grid)
- focusButton(grid.children[selectedRoute%6])
+ }
+ box.append(cupBar(cup,c=>selectCup(c,tracks)),cupHeading(cup),variantsBar(tracks),grid)
+ focusButton(grid.children[index])
 }
 function garage(){
  const box=panel('Garage',garageBack,'garage',miles(lapLength(selectedRoute)*laps)+' total')
- const route=element('div','routeLine',element('strong','',trackName(selectedRoute)),element('span','',variantName(selectedRoute)+' · 3 laps'))
+ const route=element('div','routeLine',element('strong','',trackName(selectedRoute)))
+ if(circuit)route.append(element('span','',variantName(selectedRoute)+' · 3 laps'))
+ else{
+  const picker=element('select','routePicker')
+  picker.setAttribute('aria-label','Track variant')
+  variants.forEach((v,i)=>picker.add(new Option(v+' · 3 laps',i,false,i===variantOf(selectedRoute))))
+  picker.onchange=()=>{
+   const {cup,index}=routes[selectedRoute]
+   selectedRoute=routeId(cup,index,Number(picker.value))
+  }
+  route.append(picker)
+ }
  const grid=element('div','cars')
  const stats=element('div','stats')
  const swatches=paintOptions(i=>{paint=i;show()})
@@ -252,12 +313,13 @@ function settings(){
    text(touchDevice?'Drag left or right to steer, or use the arrows. Lift to straighten. Hold Brake to slow down.':'Steer with ← and → or A and D. Hold ↓ or S to brake. Press Esc to pause.'),
    text('Yellow chevrons mark jumps. Avoid rainbow oil slicks and broken pavement. Brake for crossing animals.'),
    text('Wrenches repair 15% damage. Each lap repairs 25%. At 100%, you respawn after 3 seconds.'),
-   text('Times and circuit progress save on this browser.'))
+   text('First, second and third earn gold, silver and bronze. Your best medal per track, times and circuit progress save on this browser.'))
 }
 function board(){
  const box=panel(legacy?'Archive':'Leaderboard',home,'board',['3 laps','Old layouts','1 lap'][legacy])
+ const {cup,index,variant}=routes[selectedRoute]
  function step(n){
-  selectedRoute=6*Math.floor(selectedRoute/6)+(selectedRoute%6+n+6)%6
+  selectedRoute=routeId(cup,(index+n+cup.count)%cup.count,variant)
   board()
   focusButton(ui.querySelector(n<0?'.previous':'.next'))
  }
@@ -271,8 +333,8 @@ function board(){
  })
  if(!entries.childElementCount)entries.append(text('No times yet'))
  const raceRoute=primary('Race this route »',()=>{circuit=false;garageBack=board;garage()})
- box.append(variantsBar(board),element('div','pager',prev,trackName(selectedRoute),next),entries,
-   actions(button(['Old layouts','1 lap archive','Current times'][legacy],()=>{legacy=(legacy+1)%3;board()}),raceRoute))
+ box.append(cupBar(cup,c=>selectCup(c,board)),variantsBar(board),element('div','pager',prev,trackName(selectedRoute),next),entries,
+   actions(cup===cups[0]?button(['Old layouts','1 lap archive','Current times'][legacy],()=>{legacy=(legacy+1)%3;board()}):button('Tracks',singleRace),raceRoute))
  focusButton(raceRoute)
 }
 function pauseRace(){
@@ -316,17 +378,19 @@ function results(){
  const r=race,p=place()
  const box=panel('Finish #'+p,null,'results',time(r.t))
  box.append(note(routeLabel(r.id)))
+ if(p<=3&&!r.transferred)box.append(medal(p))
  if(circuit){
   if(r.transferred)box.append(text('Circuit points earned. Times require a full race on this layout.'))
   r.points+=score[p-1]
   standings(r).forEach((b,i)=>{if(b!==r)r.stand[b.i]+=score[i]})
-  box.append(text('Race '+(r.id+1)+' / 24  ·  '+r.points+' pts  ·  Rank #'+(1+r.stand.filter(v=>v>r.points).length)))
-  if(r.id<23){
+  const cup=routes[r.id].cup
+  box.append(text('Race '+(r.id-cup.start+1)+' / '+(cup.end-cup.start)+'  ·  '+r.points+' pts  ·  Rank #'+(1+r.stand.filter(v=>v>r.points).length)))
+  if(r.id+1<cup.end){
    selectedRoute=r.id+1
    race=newRace(r.points,r.stand)
    save()
    box.append(text('Next: '+routeLabel(selectedRoute)),primary('Next race »',drive))
-  }else{localStorage.removeItem('nyc3Circuit');box.append(text('Circuit complete'))}
+  }else{localStorage.removeItem('nyc3Circuit');box.append(text(cup.name+' complete'))}
  }else{
   box.append(row(primary('Retry',()=>start()),button('Change track',singleRace)),button('Leaderboard',board))
  }

@@ -99,7 +99,7 @@ function planFor(index){
  return planCache[index]={at,length}
 }
 function courseCurve(route){
- const plan=planFor(route%6),mirror=Math.floor(route/6)%2?-1:1,reverse=route>=12?-1:1
+ const plan=planFor(trackOf(route)),mirror=variantOf(route)%2?-1:1,reverse=reversed(route)?-1:1
  function position(t){
   const p=plan.at(reverse*t)
   p.x*=mirror
@@ -108,10 +108,10 @@ function courseCurve(route){
  return {getLength:()=>plan.length,getPointAt:position,
    getTangentAt:t=>position(t+.5/N).sub(position(t-.5/N)).normalize()}
 }
-function canonical(j){return race.id>=12?(N-j)%N:j}
+function canonical(j){return reversed(race.id)?(N-j)%N:j}
 let launches=[]
 function setLaunches(){
- launches=districts[race.id%6].ramps.map(([j,x])=>({j:race.id>=12?N-j-4:j,x:x*direction()}))
+ launches=districts[trackOf(race.id)].ramps.map(([j,x])=>({j:reversed(race.id)?N-j-4:j,x:x*direction()}))
 }
 function nearbyLaunch(n,lead=0){
  n%=N
@@ -207,9 +207,10 @@ function theaterSigns(){
  return {add,finish}
 }
 function decorate(i,box,strip){
+ const region=i>=6?regionScenery(i,box,strip):null
  const signs=i===2?theaterSigns():null
  const step=roadLength/N,sideDir=direction()
- const night=i===2||i===4
+ const night=isNight(lighting(race.id))
  const stone='#aa9788',steel='#343654',blue='#29ecff',pink='#ff3782'
  function cross(a,x,h,length,k,slope=0){box(a,x,h,length,.35,.65,k,0,slope)}
  // Paired supports use the rendered dimensions for both sides of the road.
@@ -286,14 +287,14 @@ function decorate(i,box,strip){
   box(a,x,37,7,7,4,Y)
  }
  for(let j=0;j<N;j++){
-  const n=canonical(j),zone=area(i,n)
+  const n=canonical(j),zone=region?region.zone(n):area(i,n)
   const a=path[j],b=path[(j+1)%N],crossing=i===2&&n%32<4
   const park=i===1,board=i===5&&['beach','fair'].includes(zone)
   const tunnel=zone==='tunnel'||zone==='stone'
   const span=zone==='bridge'||zone==='highway'
   const color=board?(j%2?'#b3714a':'#bc8251'):tunnel?'#242538':park?'#505956':night?'#32324b':'#4b4b58'
   strip(a,b,-13,13,0,color)
-  strip(a,b,-48,48,-.2,span?'#456f93':park?'#659345':i===5?'#e5bc81':'#57596b')
+  strip(a,b,-48,48,-.2,districts[i].ground??(span?'#456f93':park?'#659345':i===5?'#e5bc81':'#57596b'))
   if(crossing){
    for(let l=-11;l<=11;l+=2)strip(a,b,l,l+1,.026,'#dacfd8')
   }else if(board){
@@ -312,15 +313,16 @@ function decorate(i,box,strip){
    if(park||zone==='river')strip(a,b,side*.12,side*.22,.025,Y)
    box(a,side*16,.43,.48,.92,step*1.25,board?'#633a33':night?'#434463':j%6<3?'#e3ded4':'#30374a',a.slope)
    if(n%6===0&&j!==0&&!(zone==='fair'&&n%8===0)&&!(zone==='el'&&n%4===0)){
-    const lamp=!tunnel&&zone!=='el'&&!park
+    const lamp=(!region||region.lamps)&&!tunnel&&zone!=='el'&&!park
     const sign=!tunnel&&wrap(path[(j+9)%N].ang-a.ang)*side<-.13
     if(lamp||sign)streetFixture(j,side,lamp,sign)
    }
    if(tunnel)continue
+   if(region&&region.side(a,b,side,relative,n,zone))continue
    if(zone==='bridge'){
     let t=(n%40)/20-1,h=7+21*t*t
     box(a,side*16.9,h/2,.19,h,.19,steel)
-    const rise=t*2.1*(race.id>=12?-1:1)+a.slope*step
+    const rise=t*2.1*(reversed(race.id)?-1:1)+a.slope*step
     box(a,side*16.9,h,.67,.67,Math.hypot(step,rise)*1.16,'#af4b3e',Math.atan(rise/step))
     if(n%40===0){
      column(j,side*17,14,3,36,5,'#8f433c')
@@ -358,7 +360,7 @@ function decorate(i,box,strip){
     if(zone==='beach')strip(a,b,side*32,side*35,.01,'#ffdcb0')
     if(zone==='coaster'){
      const top=20+10*Math.sin(n*.19)
-     box(a,side*24,top,2,1.4,step*1.3,'#fc3347',Math.atan(1.9*Math.cos(n*.19)*(race.id>=12?-1:1)/step))
+     box(a,side*24,top,2,1.4,step*1.3,'#fc3347',Math.atan(1.9*Math.cos(n*.19)*(reversed(race.id)?-1:1)/step))
      if(n%2===0)box(a,side*24,top/2,.73,top,.73,F)
     }else if(n%5===0){
      box(a,side*22,1.8,.22,3.6,.22,stone)

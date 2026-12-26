@@ -12,6 +12,7 @@ function startFinish(){
  resizeView()
  view.style.display='block'
  const rank=place()
+ if(!r.transferred)awardMedal(r.id,rank)
  const order=standings(r).filter(b=>b!==r)
  // Keep the field in frame even when a competitor finished much earlier.
  // A nearby car continues from its crossing position, then fans out.

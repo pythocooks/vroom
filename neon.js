@@ -325,12 +325,12 @@ function neonSky(i){
 }
 function placeSky(camera){
  dome.position.copy(camera.position)
- if(isNight(race.id%6))return
+ if(isNight(lighting(race.id)))return
  // As in Classic, the sun always hangs over the road ahead. It drifts across
  // the view with each turn instead of leaving the screen.
  const m=camera.matrixWorld.elements,heading=Math.atan2(-m[8],m[10])
  const half=Math.atan(Math.tan(camera.fov*Math.PI/360)*camera.aspect)
- const angle=heading+half*.55*Math.sin(.3-heading),h=isSunset(race.id%6)?.25:.55
+ const angle=heading+half*.55*Math.sin(.3-heading),h=isSunset(lighting(race.id))?.25:.55
  skyMat.uniforms.uSun.value.set(Math.sin(angle),h,-Math.cos(angle)).normalize()
 }
 
@@ -363,7 +363,7 @@ function neonSign(o){
  return signMats.get(o.material)
 }
 function neonCourse(){
- const i=race.id%6
+ const i=lighting(race.id)
  look=neonLook(i)
  uStep.value=roadLength/N
  scene.remove(...scene.children.filter(o=>o.isLight))
@@ -475,7 +475,7 @@ function drawNeon(){
  const car=vehicles[0]
  uTime.value=race.t+(finishShot?.t||0)
  // The garage viewer lights the same car material differently.
- uNight.value=isNight(race.id%6)?1:0
+ uNight.value=isNight(lighting(race.id))?1:0
  carMat.envMapIntensity=look.env*2.3
  cam.updateMatrixWorld()
  placeSky(cam)

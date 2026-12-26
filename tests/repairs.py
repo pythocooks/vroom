@@ -13,7 +13,7 @@ with sync_playwright() as p:
     print(ev("""()=>{
       setTheme('classic')
       const check=(v,m)=>{if(!v)throw Error(selectedRoute+' '+m)}
-      for(selectedRoute=0;selectedRoute<24;selectedRoute++){
+      for(selectedRoute=0;selectedRoute<routes.length;selectedRoute++){
         car=selectedRoute%8
         start()
         const r=race
@@ -58,6 +58,6 @@ with sync_playwright() as p:
       start()
       check(repairs.every(p=>p.root.visible),'restart')
       pauseRace()
-      return '24 routes, finish marker bounds, player and rival pickups, lap reset, gauge, resume and restart passed'
+      return '84 routes, finish marker bounds, player and rival pickups, lap reset, gauge, resume and restart passed'
     }"""))
     assert not errors,errors

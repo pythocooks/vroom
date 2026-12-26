@@ -2,7 +2,7 @@ const g=c.getContext('2d'),D='#130f29',Y='#ffce44',F='#fff6ce'
 let W,H,seed=1,lastSave=0,last=performance.now()
 const rnd=()=> (seed=seed*16807%2147483647)/2147483647
 function R(x,y,w,h,k){g.fillStyle=k;g.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h))}
-function direction(){return [1,-1,-1,1][Math.floor(race.id/6)]}
+function direction(){return [1,-1,-1,1][variantOf(race.id)]}
 function newRace(points=0,stand=[0,0,0,0,0]){
  return {layoutVersion:7,id:selectedRoute,car,police,paint,points,stand,
   d:0,x:0,v:0,gear:1,t:-3,jump:0,damage:0,hitAt:-10,lapStart:0,
@@ -22,7 +22,7 @@ function resume(){
  if(!race.layoutVersion){
   // Pre-redesign saves measured progress in meters on the old courses.
   const oldLengths=[2414.273646,2614.578935,2850.151227,2751.655729,2807.732063,3081.095687]
-  const ratio=lapLength(race.id)/oldLengths[race.id%6]
+  const ratio=lapLength(race.id)/oldLengths[trackOf(race.id)]
   for(const driver of [race,...race.bots])driver.d*=ratio
   delete race.yaw
   delete race.slide
@@ -116,7 +116,7 @@ function moveFocus(key){
 }
 onkeydown=e=>{
  const key=e.key.toLowerCase()
- if(e.target.tagName==='INPUT')return
+ if(e.target.matches?.('input,select'))return
  if(state==='finish'){
   if(['enter','escape',' '].includes(key)&&!e.repeat){e.preventDefault();endFinish()}
   return

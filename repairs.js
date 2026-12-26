@@ -27,7 +27,7 @@ function wrenchShape(){
 }
 
 function buildRepairs(){
- const j=canonical(repairStations[race.id%6]),q=path[j]
+ const j=canonical(repairStations[trackOf(race.id)]??N/2),q=path[j]
  const tool=wrenchShape(),disc=new T.CircleGeometry(1.19,48)
  const rim=new T.RingGeometry(1.13,1.21,48)
  repairs=[-4.3,4.3].map((lane,id)=>{
