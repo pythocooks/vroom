@@ -3,7 +3,7 @@ const cups=[
  {name:'Emerald Cup',place:'New York',color:'#4cf4ad',count:6},
  {name:'Sapphire Cup',place:'Colorado',color:'#58baff',count:6},
  {name:'Ruby Cup',place:'California',color:'#ff6381',count:6},
- {name:'Diamond Cup',place:'All regions',color:'#e0cbff',count:3}
+ {name:'Diamond Cup',place:'All regions',color:'#e0cbff',count:4,originalCount:3}
 ]
 const routes=[]
 let trackCount=0
@@ -11,8 +11,12 @@ for(const cup of cups){
  cup.start=routes.length
  cup.first=trackCount
  trackCount+=cup.count
- for(let variant=0;variant<4;variant++){
-  for(let i=0;i<cup.count;i++)routes.push({cup,index:i,track:cup.first+i,variant})
+ // Append expansion tracks after the original circuit to keep save and time keys stable.
+ const original=cup.originalCount??cup.count
+ for(const [first,end] of [[0,original],[original,cup.count]]){
+  for(let variant=0;variant<4;variant++){
+   for(let i=first;i<end;i++)routes.push({cup,index:i,track:cup.first+i,variant})
+  }
  }
  cup.end=routes.length
 }
@@ -20,7 +24,7 @@ const trackOf=id=>routes[id].track
 const variantOf=id=>routes[id].variant
 const reversed=id=>variantOf(id)>=2
 const lighting=id=>districts[trackOf(id)].light??trackOf(id)
-const routeId=(cup,index,variant)=>cup.start+index+variant*cup.count
+const routeId=(cup,index,variant)=>routes.findIndex(r=>r.cup===cup&&r.index===index&&r.variant===variant)
 
 // The corner radius, elevation bands and launch lanes are specific to each course.
 function addTrack(name,theme,region,light,ground,corners,heights,ramps){
@@ -81,3 +85,7 @@ addTrack('Continental Divide','Colorado','divide',1,'#b6c4cb',
 addTrack('Big Sur','California','sur',0,'#c69e70',
  [[-580,77,0],[-580,-357,117],[-220,-474,162],[174,-212,124],[506,-375,187],[506,145,143],[140,481,143],[-223,511,155],[-580,297,101]],
  [[48,0],[148,32],[229,32],[333,4],[412,4],[508,25],[581,25],[680,0]],[[88,-6],[171,6],[310,-5],[449,5],[545,0],[650,4]])
+
+addTrack('Afterglow','Synthwave','afterglow',4,'#250e46',
+ [[-478,178,0],[-478,-562,176],[96,-562,142],[448,-294,162],[132,18,177],[478,352,162],[102,604,144],[-478,604,180]],
+ [[135,0],[218,20],[262,20],[329,0],[406,0],[478,15],[540,15],[615,0]],[[102,-5],[204,6],[302,-3],[439,5],[538,-5],[659,0]])

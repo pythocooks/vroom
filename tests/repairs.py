@@ -58,6 +58,6 @@ with sync_playwright() as p:
       start()
       check(repairs.every(p=>p.root.visible),'restart')
       pauseRace()
-      return '84 routes, finish marker bounds, player and rival pickups, lap reset, gauge, resume and restart passed'
+      return '88 routes, finish marker bounds, player and rival pickups, lap reset, gauge, resume and restart passed'
     }"""))
     assert not errors,errors

@@ -497,3 +497,10 @@ button.cup[aria-pressed=true]{box-shadow:inset 0 -3px var(--gem)}
  .routes .tile img{height:clamp(70px,calc((100dvh - 390px)/2),135px)}
  .routes{padding:12px;gap:8px}
 }
+@media(min-width:761px){
+ .courses:has(>.tile:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .courses:has(>.tile:nth-child(4):last-child) .caption{font-size:clamp(17px,1.7vw,22px)}
+}
+@media(max-width:760px){
+ .courses:has(>.tile:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
+}

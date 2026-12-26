@@ -37,7 +37,9 @@ function buildCourse(){
 if(scene){scene.background?.dispose?.();release(scene)}
 scene=new T.Scene();lights(scene)
 let i=trackOf(race.id),light=lighting(race.id),skyColor=['#ffa887','#86d6fc','#633d86','#ffd6ad','#1d2e59','#ff9979'][light]
-if(!neon)scene.background=skyline(light,skyColor);scene.fog=new T.FogExp2(skyColor,.0032)
+const retro=districts[i].region==='afterglow'
+if(!neon&&!retro)scene.background=skyline(light,skyColor)
+scene.fog=new T.FogExp2(skyColor,.0032)
 const curve=courseCurve(race.id)
 roadLength=curve.getLength()
 path=Array.from({length:N},(_,j)=>{let p=curve.getPointAt(j/N),v=curve.getTangentAt(j/N);return {p,ang:Math.atan2(v.x,-v.z),slope:Math.asin(v.y)}})
@@ -56,7 +58,8 @@ point(a,ca,sa,l,y);point(b,cb,sb,r,y2);point(b,cb,sb,l,y2)
 for(let j=0;j<6;j++)shades.push(red,green,blue)}
 seed=i+1
 beginRoadside()
-decorate(i,box,strip)
+if(retro)buildGrid(box,strip)
+else decorate(i,box,strip)
 if(i<6)for(let j=0;j<250;j++){let a=rnd()*6.28,h=40+rnd()*175;box({p:V(850*Math.cos(a),0,850*Math.sin(a)),ang:a},0,h/2-30,29,h,33,'#554669')}
 let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('color',new T.Float32BufferAttribute(shades,3));scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})))
 for(let start=0;start<meshData.length;start+=240){
@@ -65,7 +68,8 @@ group.forEach(([m,k],j)=>{batch.setMatrixAt(j,m);batch.setColorAt(j,k)});batch.c
 meshData=null
 addRamps()
 if(neon)neonCourse()
-if(i>=6)finishRegion()
+if(retro)afterglowScene(geo)
+else if(i>=6)finishRegion()
 builtRoute=race.id
 }
 function resizeView(){

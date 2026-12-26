@@ -19,8 +19,16 @@ with sync_playwright() as p:
         assert page.locator('.cup').nth(i).text_content()==name
         tap(name)
         page.wait_for_function('[...document.images].every(e=>e.naturalWidth>0)')
-        assert page.locator('.tile').count()==(3 if i==3 else 6)
+        assert page.locator('.tile').count()==(4 if i==3 else 6)
         assert ev('document.querySelector("section").scrollWidth<=document.querySelector("section").clientWidth')
+    tap('Afterglow')
+    for v in range(4):
+        page.locator('select').select_option(str(v))
+        assert ev('selectedRoute')==84+v
+    tap('Start race »')
+    assert ev('race.id===87 && trackName(87)==="Afterglow" && launches.length===6')
+    page.locator('#pause').tap()
+    tap('Change track')
     tap('Big Sur')
     for v in range(4):
         page.locator('select').select_option(str(v))
@@ -40,7 +48,7 @@ with sync_playwright() as p:
     }""")
     page.reload()
     tap('Single race');tap('Diamond Cup')
-    assert page.locator('.medal1').count()==1 and page.locator('.medal0').count()==2
+    assert page.locator('.medal1').count()==1 and page.locator('.medal0').count()==3
     tap('‹ Back');tap('Circuit');tap('Diamond Cup');tap('Choose car »');tap('Start race »')
     assert ev('race.id===72&&circuit')
     ev('race.d=42;race.t=4;pauseRace()')
@@ -49,11 +57,11 @@ with sync_playwright() as p:
     tap('Resume circuit');tap('Resume »')
     assert ev('race.id===72&&race.d>=42')
     ev("""()=>{
-      for(let i=72;i<84;i++){
+      for(let i=72;i<88;i++){
         if(race.id!==i)throw Error('circuit order')
         race.t=100;race.d=roadLength*3-.001;race.v=100
         update(.01);endFinish();results()
-        if(i<83)drive()
+        if(i<87)drive()
       }
       if(saved()||!ui.textContent.includes('Diamond Cup complete'))throw Error('final')
     }""")
