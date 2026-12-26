@@ -251,7 +251,7 @@ function settings(){
    text('Acceleration and gear changes are automatic. Release the brake to speed up.'),
    text(touchDevice?'Drag left or right to steer, or use the arrows. Lift to straighten. Hold Brake to slow down.':'Steer with ← and → or A and D. Hold ↓ or S to brake. Press Esc to pause.'),
    text('Yellow chevrons mark jumps. Avoid rainbow oil slicks and broken pavement. Brake for crossing animals.'),
-   text('Each lap repairs 25% damage. At 100%, your car explodes and returns after 3 seconds.'),
+   text('Wrenches repair 15% damage. Each lap repairs 25%. At 100%, you respawn after 3 seconds.'),
    text('Times and circuit progress save on this browser.'))
 }
 function board(){

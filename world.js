@@ -29,6 +29,7 @@ movers.add(...vehicles)
 resetRoadside()
 resetTireEffects()
 hazards()
+buildRepairs()
 if(neon)neonMovers()
 else dropTargets()
 }
@@ -258,14 +259,32 @@ function updateGauge(r){
  if(!gauge)return
  const speed=Math.floor(r.v)
  if(gauge.shownSpeed!==speed)gauge.speed.textContent=gauge.shownSpeed=speed
+ gauge.classList.toggle('repaired',r.t-r.repairedAt<.75)
  if(gauge.shownDamage===r.damage)return
  gauge.shownDamage=r.damage
  gauge.damage.textContent='DMG '+r.damage+'%'
  gauge.bar.style.width=r.damage+'%'
  gauge.classList.toggle('critical',r.damage>60)
 }
+// The physical start/finish stripe spans the road at path[0].
+function finishMarker(scale,narrow){
+ const start=path[0]
+ g.save()
+ g.translate(start.p.x,start.p.z)
+ g.rotate(start.ang)
+ const tile=(narrow?1.5:2.4)/scale
+ g.scale(tile,tile)
+ g.fillStyle=D;g.fillRect(-4.6,-1.5,9.2,3)
+ g.fillStyle=Y;g.fillRect(-4.4,-1.25,8.8,2.5)
+ for(let j=-4;j<4;j++)for(let i=-1;i<1;i++){
+  g.fillStyle=(j+i)&1?'#101127':'white'
+  g.fillRect(j,i,1,1)
+ }
+ g.restore()
+}
 function draw(){
 updateGauge(race)
+drawRepairs(race)
 drawRoadside(race.t)
 let touch=!!document.getElementById('touch'),r=race,q=sample(r.d),angle=r.yaw??q.ang
 function placeCar(obj,b,a,yaw,braking){
@@ -317,6 +336,7 @@ if(!r.wreck&&r.split&&r.t-r.lapStart<3){
 if(!narrow&&shake)for(let x of [0,W-8])R(x,0,8,H,'rgba(255,60,30,'+shake+')')
 g.save();g.translate(narrow?31:57,narrow?78:touch?116:H-61);let scale=(narrow?41:78)/mapExtent.size
 g.scale(scale,scale);g.translate(-mapExtent.x,-mapExtent.z);g.lineWidth=mapExtent.size*.036;g.strokeStyle=F;g.stroke(mapLine)
+finishMarker(scale,narrow)
 for(let b of r.bots){
  const {p}=path[Math.floor(b.d/roadLength*N)%N]
  g.fillStyle='#a086ff'

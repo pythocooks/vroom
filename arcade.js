@@ -227,6 +227,7 @@ function traffic(r,dt){
   rideRamp(r,b,dt,b.speed)
   contacts(r,b,dt)
   roadsideContact(r,b)
+  collectRepair(r,b)
   tireContact(r,b)
   if(b.wreck||r.t<b.safeUntil)continue
   if(!r.wreck&&!(r.t<r.safeUntil)&&Math.abs(r.jump-(b.jump||0))<1.3&&Math.abs(gap(b.d,r.d))<4.3&&Math.abs(b.x-r.x)<2.15){
@@ -235,6 +236,7 @@ function traffic(r,dt){
   }
  }
  roadsideContact(r,r)
+ collectRepair(r,r)
  tireContact(r,r)
 }
 // Source parts stay out of the scene, so only the baked mesh is traversed.

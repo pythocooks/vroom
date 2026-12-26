@@ -28,6 +28,7 @@ function startFinish(){
   element('strong','','Finish  #'+rank+' / 6'),element('span','',time(r.t)))
  ui.append(summary,button('Continue »',endFinish,'primary continue'))
  for(const o of obstacles)o.obj.visible=false
+ for(const p of repairs)p.root.visible=false
  if(debris)debris.visible=false
  drawFinish()
  last=performance.now()

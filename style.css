@@ -393,6 +393,8 @@ body{overscroll-behavior:none;-webkit-user-select:none}
 #gauge .meter{height:clamp(5px,1.1vh,9px);background:#49465b;overflow:hidden;border-radius:3px}
 #gauge i{display:block;height:100%;background:var(--gold)}
 #gauge.critical i{background:#ff354c}
+#gauge.repaired .damage{color:#58ffca}
+#gauge.repaired i{background:#58ffca}
 #touch #gauge{
  position:relative;bottom:auto;left:auto;transform:none;flex:0 1 auto;margin:0 8px;
  width:clamp(104px,20vw,190px);min-width:0
